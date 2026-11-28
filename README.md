@@ -1,121 +1,53 @@
 # Ferrofin Webhook
 
-A sandboxed WASM replacement for `jellyfin-plugin-webhook`, for the Ferrofin media server.
+A sandboxed WASM replacement for `jellyfin-plugin-webhook` for the Ferrofin media server, built on the `ferrofin-plugin-template` (`ferrofin:plugin@0.5.0`).
 
-**Status: written but never compiled or run.** The environment it was written in had no Rust toolchain
-or network. Expect a few compile errors to fix (see "If it doesn't compile") and verify the event
-payloads against your server (see "First run").
+## Build & Test
 
-## Build
+Requires [rustup](https://rustup.rs/). `rust-toolchain.toml` pins the Rust channel and automatically installs the `wasm32-wasip2` target on first build.
 
 ```sh
-git clone https://github.com/mangoleaf/ferrofin-plugin-template ferrofin-webhook
-cd ferrofin-webhook
+# Run unit tests on your host target
+cargo test --target x86_64-unknown-linux-gnu   # or x86_64-pc-windows-msvc
 
-# Keep the template's Cargo.toml, build.rs, build.sh, rust-toolchain.toml and wit/.
-# Replace/add only these:
-cp /path/to/this/src/lib.rs            src/lib.rs
-cp /path/to/this/src/template.rs       src/template.rs
-cp /path/to/this/src/config_page.html  src/config_page.html
-
-# wit/ferrofin-plugin.wit must match your SERVER's version (the template README says 0.3.0,
-# its main branch says 0.5.0; the server refuses a mismatch). Copy it from the Ferrofin
-# release you run.
-```
-
-Edit `Cargo.toml`:
-
-```toml
-[package.metadata.ferrofin]
-guid = "228e29dd-d211-401c-ab76-372c81280e25"   # MUST equal PLUGIN_ID in src/lib.rs
-name = "Webhook"
-description = "Notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy and generic webhooks"
-
-[dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-
-[features]
-strict-egress = []
-```
-
-```sh
-cargo test --lib template     # unit tests for the template engine (runs on your host target)
+# Build the release WASM component into dist/
 ./build.sh
-cp dist/*.wasm {ferrofin_data_dir}/plugins/   # then restart Ferrofin; enable under Dashboard -> Plugins
 ```
 
-(`cargo test` on the host target may need `--target <your host triple>` because the template pins wasm32-wasip2.)
+### Manual install (dev / air-gapped)
 
-## Configuration (Dashboard -> Plugins -> Webhook -> Settings)
+1. Copy `dist/ferrofin_plugin_webhook.wasm` into `{ferrofin_data_dir}/plugins/`.
+2. Restart the Ferrofin server.
+3. Enable and configure under **Dashboard → Plugins → Webhook**.
 
-Each destination has: type, enabled, notification types, item-type filter, user filter, template,
-throttle, and type-specific fields. Stored as JSON, e.g.:
+### Release & repository install
 
-```json
-{
-  "server_name": "Home",
-  "server_url": "https://media.example.com",
-  "destinations": [{
-    "name": "Family Discord", "kind": "discord", "enabled": true,
-    "url": "https://discord.com/api/webhooks/...",
-    "notification_types": ["PlaybackStart", "ItemAdded"],
-    "item_types": ["Movie", "Episode"],
-    "template": "{{{Username}}} {{{Verb}}} {{{Name}}}"
-  }]
-}
+Bump `version` in `Cargo.toml` (semver `MAJOR.MINOR.PATCH`) and merge to `main`. The GitHub Actions release workflow builds the `.wasm`, publishes a `vX.Y.Z` GitHub Release, regenerates `site/manifest.json`, and deploys it to `gh-pages`:
+
+```text
+https://<owner>.github.io/<repo>/manifest.json
 ```
 
-Types: `generic discord slack telegram gotify pushbullet pushover ntfy`.
-Templates are Handlebars-style (`{{Var}}` HTML-escaped, `{{{Var}}}` raw) with `if_equals`, `if_exist`,
-`if`, `unless`, `link_to`, `url_encode`, `json_encode`. Variables use the same names as the Jellyfin plugin
-(`Username`, `Name`, `ItemType`, `SeriesName`, `PlaybackPosition`, `RunTime`, `Timestamp`, ...).
+Identity (`guid`, `name`, `description`) and `egress` live in `[package.metadata.ferrofin]` inside `Cargo.toml` and are compiled into `src/lib.rs` via `build.rs`, keeping the runtime descriptor aligned with `manifest.json`.
 
-## Parity with jellyfin-plugin-webhook
+## Configuration (Dashboard → Plugins → Webhook → Settings)
 
-| Jellyfin plugin | Here |
-|---|---|
-| Discord, Slack, Gotify, Pushover, Pushbullet, Generic | Yes |
-| SMTP | **No.** Plugins have no sockets. Use a mail HTTP API through `generic`. |
-| Telegram, ntfy | Added |
-| Handlebars + helpers | Own implementation of the documented subset (no `#each`, partials, nested paths) |
-| `json_encode` | Escapes for use inside a string; adds **no** surrounding quotes (unverified against upstream) |
-| Notification type filter, user filter, item-type filter | Yes |
-| Existing Jellyfin plugin settings | **Not importable** (different config format) |
-| Headers, send-all-properties, trim whitespace, skip empty body | Yes (generic) |
-| Variables from the event payload | Yes, flattened; Jellyfin names are aliased from likely Ferrofin keys |
-| Item variables (name, type, year, genres, runtime, series/season/album names) | Via the host's `query-items` |
-| `Overview`, `Tagline`, `Provider_*`, `Audio_0_*`, `Video_0_*`, `Subtitle_0_*`, `AspectRatio` | **Only if present in the event payload.** The plugin API's item projection doesn't expose them. |
-| `ServerId`, `ServerVersion` | Not available; `ServerName`/`ServerUrl` come from settings |
-| `Timestamp` | UTC only (no timezone access) |
+Focused release support for **Discord**, **Telegram**, and **Generic HTTP** webhooks (additional legacy backends remain supported in `src/lib.rs` if present in existing configs):
 
-## First run (do this before trusting it)
+- **Discord**: Accepts either a full Discord webhook JSON payload (with `embeds`, `author`, `thumbnail`, `footer`, `color`, etc.) or plain text (auto-wrapped in an embed). String/hex `color` values are coerced to Discord integer colors and empty/non-HTTP URL fields are omitted automatically.
+- **Telegram**: Sends via Bot API `sendMessage` with configurable `parse_mode` (`Plain text`, `HTML`, `Markdown`, `MarkdownV2`).
+- **Generic HTTP**: Sends custom JSON or plain-text bodies with configurable headers, or `send_all_properties` JSON.
+- **Per-event templates**: Set a default Handlebars template and optionally override per event (e.g., separate templates for `PlaybackStart` and `PlaybackStop`).
 
-1. Set server log level to debug, add one destination, tick `PlaybackStart`, play something.
-2. Read the `webhook: event ...` line in the log. That is the real payload shape.
-3. Fix the `ALIASES` table in `src/lib.rs` for any variable that came out empty.
-4. Event names: only `PlaybackStart` and `LibraryChanged` are confirmed by the WIT. The others
-   (`PlaybackStopped`, `SessionStarted`, auth/user/plugin events) are guesses from Ferrofin PRs;
-   `normalize()` maps likely names to the Jellyfin ones and passes unknown names through.
-   `ItemAdded`/`ItemDeleted` are derived from `LibraryChanged` payload keys `ItemsAdded`/`ItemsRemoved`
-   (Jellyfin's shape; unverified).
+### Handlebars support
+
+- `{{Var}}` / `{{{Var}}}` — JSON-escaped automatically inside JSON templates (`Discord` / `Generic` payloads starting with `{` or `[`), HTML-escaped when Telegram `parse_mode` is `HTML`, and raw in plain-text mode.
+- Blocks & helpers: `{{#if_equals a b}}`, `{{#if_not_equals a b}}`, `{{#if_exist a}}`, `{{#if a}}`, `{{#unless a}}`, `{{else if ...}}`, unquoted `true`/`false`/numbers, `{{~ ... ~}}` whitespace control, `{{!-- ... --}}` comments, `url_encode`, `json_encode`, `html_encode`, `link_to`.
+- Common variables: `NotificationType`, `Verb`, `Username`, `NotificationUsername`, `UserId`, `Name`, `ItemType`, `ItemId`, `Year`, `Overview`, `SeriesName`, `SeasonNumber00`, `EpisodeNumber00`, `PlaybackPosition`, `RunTime`, `PlayedToCompletion`, `DeviceName`, `ClientName`, `ServerName`, `ServerUrl`, `ServerId`, `AvatarUrl`, `MentionType`, `EmbedColor`, `Timestamp`.
 
 ## Security notes
 
-* `declared_egress` returns `*` (user-configured URLs), so the host logs a warning at load. Build with
-  `--features strict-egress` to pin Discord/Slack/Telegram/Pushover/Pushbullet/ntfy.sh only
-  (then `generic`, `gotify` and self-hosted `ntfy` won't work).
-* LAN targets (local Gotify/ntfy/Home Assistant) need `FERROFIN_WASM_PRIVATE_HTTP_ALLOW` on the server.
-* Tokens live in the plugin config (visible to admins). Telegram's token is part of the request URL;
-  the host debug-logs destinations, so don't leave debug logging on.
-* The test endpoint (`POST /Plugins/{id}/web/test`) is in the anonymous-reachable URL space and
-  checks `is_admin` itself.
-* No web transforms: nothing is injected into users' browsers.
-
-## If it doesn't compile
-
-* Host calls take/return different ownership than assumed (`&HttpRequest` vs `HttpRequest`, etc.):
-  change only the wrappers at the top of `lib.rs`.
-* `generate!`/`export!` header differs from your template: keep the template's header.
-* Struct field names come from the WIT (kebab-case -> snake_case). Check them against your WIT version.
-* The WIT is GPL-3.0-only; consider that when licensing a distributed build.
+- `declared_egress` uses `["*"]` from `Cargo.toml` for user-configured webhook URLs (the host logs a warning at load). Build with `--features strict-egress` to restrict egress to hosted services only.
+- LAN/private webhook targets require `FERROFIN_WASM_PRIVATE_HTTP_ALLOW` on the Ferrofin server.
+- `POST /Plugins/{id}/web/test` is in the anonymous-reachable plugin URL space and enforces `req.is_admin`.
+- `web_transforms()` is empty: nothing is injected into users' browsers.

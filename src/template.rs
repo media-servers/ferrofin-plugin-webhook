@@ -1,18 +1,29 @@
 //! Minimal Handlebars-compatible renderer, std only (no external crates).
 //!
-//! Supports the subset the Jellyfin webhook plugin documents:
-//!   {{Var}}            HTML-escaped variable        {{{Var}}}  raw variable
-//!   {{#if_equals a b}}..{{else}}..{{/if_equals}}    case-insensitive compare
-//!   {{#if_exist a}}..{{else}}..{{/if_exist}}        non-empty check
-//!   {{#if a}} / {{#unless a}}                        truthiness
-//!   {{link_to url text}}  {{url_encode x}}  {{json_encode x}}
-//!   sub-expressions like {{link_to (url_encode Name) "text"}}, {{! comments }}
+//! Supports the subset used by Jellyfin/Ferrofin webhook templates:
+//!   {{Var}}            escaped variable (HTML in Html mode, JSON in Json mode, raw in Plain mode)
+//!   {{{Var}}}          raw variable (still JSON-string-escaped in Json mode so JSON stays valid)
+//!   {{#if_equals a b}}..{{else}}..{{/if_equals}}        case-insensitive compare
+//!   {{#if_not_equals a b}}..{{else}}..{{/if_not_equals}}
+//!   {{#if_exist a}}..{{else}}..{{/if_exist}}            non-empty check
+//!   {{#if a}} / {{#unless a}}                           truthiness
+//!   {{else if ...}} / {{else if_equals ...}}            chained branches
+//!   {{link_to url text}}  {{url_encode x}}  {{json_encode x}}  {{html_encode x}}
+//!   sub-expressions like {{link_to (url_encode Name) "text"}}
+//!   {{! comments }}, {{!-- comments --}}, {{~ ... ~}} whitespace control
 //!
 //! Not supported: {{#each}}, partials, nested paths (variables are a flat map).
 
 use std::collections::HashMap;
 
 pub type Vars = HashMap<String, String>;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum EscapeMode {
+    Html,
+    Plain,
+    Json,
+}
 
 // ---------------------------------------------------------------- lexing
 
@@ -21,14 +32,46 @@ enum Piece {
     Tag { body: String, raw: bool },
 }
 
+fn trim_end_ws(s: &mut String) {
+    let trimmed_len = s.trim_end().len();
+    s.truncate(trimmed_len);
+}
+
 fn lex(src: &str) -> Vec<Piece> {
-    let mut out = Vec::new();
+    let mut out: Vec<Piece> = Vec::new();
     let mut rest = src;
+    let mut trim_next_leading = false;
+
     while let Some(start) = rest.find("{{") {
         if start > 0 {
-            out.push(Piece::Text(rest[..start].to_string()));
+            let mut text = rest[..start].to_string();
+            if trim_next_leading {
+                text = text.trim_start().to_string();
+                trim_next_leading = false;
+            }
+            if !text.is_empty() {
+                out.push(Piece::Text(text));
+            }
+        } else {
+            trim_next_leading = false;
         }
+
         let after = &rest[start..];
+
+        // Handlebars block comment {{!-- ... --}}
+        if let Some(comment_inner) = after.strip_prefix("{{!--") {
+            match comment_inner.find("--}}") {
+                Some(end) => {
+                    rest = &comment_inner[end + 4..];
+                    continue;
+                }
+                None => {
+                    out.push(Piece::Text(after.to_string()));
+                    return out;
+                }
+            }
+        }
+
         let (open, close, raw) = if after.starts_with("{{{") {
             ("{{{", "}}}", true)
         } else {
@@ -37,7 +80,18 @@ fn lex(src: &str) -> Vec<Piece> {
         let inner = &after[open.len()..];
         match inner.find(close) {
             Some(end) => {
-                out.push(Piece::Tag { body: inner[..end].trim().to_string(), raw });
+                let mut body = inner[..end].trim();
+                if let Some(stripped) = body.strip_prefix('~') {
+                    if let Some(Piece::Text(prev)) = out.last_mut() {
+                        trim_end_ws(prev);
+                    }
+                    body = stripped.trim_start();
+                }
+                if let Some(stripped) = body.strip_suffix('~') {
+                    trim_next_leading = true;
+                    body = stripped.trim_end();
+                }
+                out.push(Piece::Tag { body: body.to_string(), raw });
                 rest = &inner[end + close.len()..];
             }
             None => {
@@ -47,22 +101,31 @@ fn lex(src: &str) -> Vec<Piece> {
             }
         }
     }
+
     if !rest.is_empty() {
-        out.push(Piece::Text(rest.to_string()));
+        let text = if trim_next_leading { rest.trim_start().to_string() } else { rest.to_string() };
+        if !text.is_empty() {
+            out.push(Piece::Text(text));
+        }
     }
     out
 }
 
-/// Split on whitespace, keeping "quoted strings" and (parenthesised groups) whole.
+/// Split on whitespace, keeping "quoted strings" (with backslash escapes) and (parenthesised groups) whole.
 fn tokenize(s: &str) -> Vec<String> {
     let mut out = Vec::new();
     let mut cur = String::new();
     let mut quote: Option<char> = None;
+    let mut escaped = false;
     let mut depth = 0usize;
     for c in s.chars() {
         if let Some(q) = quote {
             cur.push(c);
-            if c == q {
+            if escaped {
+                escaped = false;
+            } else if c == '\\' {
+                escaped = true;
+            } else if c == q {
                 quote = None;
             }
             continue;
@@ -108,6 +171,7 @@ struct Frame {
     then: Vec<Node>,
     other: Vec<Node>,
     in_else: bool,
+    chained: bool,
 }
 
 impl Frame {
@@ -124,6 +188,17 @@ fn push_node(root: &mut Vec<Node>, stack: &mut Vec<Frame>, n: Node) {
     }
 }
 
+fn pop_frame(root: &mut Vec<Node>, stack: &mut Vec<Frame>) {
+    while let Some(f) = stack.pop() {
+        let was_chained = f.chained;
+        let n = f.into_node();
+        push_node(root, stack, n);
+        if !was_chained {
+            break;
+        }
+    }
+}
+
 fn parse(pieces: Vec<Piece>) -> Vec<Node> {
     let mut root = Vec::new();
     let mut stack: Vec<Frame> = Vec::new();
@@ -131,7 +206,7 @@ fn parse(pieces: Vec<Piece>) -> Vec<Node> {
         match p {
             Piece::Text(t) => push_node(&mut root, &mut stack, Node::Text(t)),
             Piece::Tag { body, raw } => {
-                if body.starts_with('!') {
+                if body.starts_with('!') || body.is_empty() {
                     continue;
                 }
                 if let Some(b) = body.strip_prefix('#') {
@@ -140,16 +215,36 @@ fn parse(pieces: Vec<Piece>) -> Vec<Node> {
                         continue;
                     }
                     let name = toks.remove(0);
-                    stack.push(Frame { name, args: toks, then: vec![], other: vec![], in_else: false });
+                    stack.push(Frame {
+                        name,
+                        args: toks,
+                        then: vec![],
+                        other: vec![],
+                        in_else: false,
+                        chained: false,
+                    });
                 } else if body == "else" || body == "^" {
                     if let Some(f) = stack.last_mut() {
                         f.in_else = true;
                     }
-                } else if body.starts_with('/') {
-                    if let Some(f) = stack.pop() {
-                        let n = f.into_node();
-                        push_node(&mut root, &mut stack, n);
+                } else if let Some(else_rest) = body.strip_prefix("else ").or_else(|| body.strip_prefix("else\t")) {
+                    let mut toks = tokenize(else_rest);
+                    if let Some(f) = stack.last_mut() {
+                        f.in_else = true;
                     }
+                    if !toks.is_empty() {
+                        let name = toks.remove(0);
+                        stack.push(Frame {
+                            name,
+                            args: toks,
+                            then: vec![],
+                            other: vec![],
+                            in_else: false,
+                            chained: true,
+                        });
+                    }
+                } else if body.starts_with('/') {
+                    pop_frame(&mut root, &mut stack);
                 } else {
                     let toks = tokenize(&body);
                     if !toks.is_empty() {
@@ -160,36 +255,71 @@ fn parse(pieces: Vec<Piece>) -> Vec<Node> {
         }
     }
     // Close any blocks the author forgot to close.
-    while let Some(f) = stack.pop() {
-        let n = f.into_node();
-        push_node(&mut root, &mut stack, n);
+    while !stack.is_empty() {
+        pop_frame(&mut root, &mut stack);
     }
     root
 }
 
 // ------------------------------------------------------------ evaluation
 
+fn unquote(inner: &str) -> String {
+    let mut out = String::with_capacity(inner.len());
+    let mut chars = inner.chars();
+    while let Some(c) = chars.next() {
+        if c == '\\' {
+            match chars.next() {
+                Some('n') => out.push('\n'),
+                Some('r') => out.push('\r'),
+                Some('t') => out.push('\t'),
+                Some(other) => out.push(other),
+                None => out.push('\\'),
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
+}
+
 fn eval_arg(tok: &str, vars: &Vars) -> String {
     let t = tok.trim();
     if t.len() >= 2
         && ((t.starts_with('"') && t.ends_with('"')) || (t.starts_with('\'') && t.ends_with('\'')))
     {
-        return t[1..t.len() - 1].to_string();
+        return unquote(&t[1..t.len() - 1]);
     }
     if t.len() >= 2 && t.starts_with('(') && t.ends_with(')') {
-        return eval_call(&tokenize(&t[1..t.len() - 1]), vars);
+        return eval_call(&tokenize(&t[1..t.len() - 1]), vars).0;
     }
-    vars.get(t).cloned().unwrap_or_default()
+    if let Some(val) = vars.get(t) {
+        return val.clone();
+    }
+    if t.eq_ignore_ascii_case("true") {
+        return "true".to_string();
+    }
+    if t.eq_ignore_ascii_case("false") {
+        return "false".to_string();
+    }
+    if t.eq_ignore_ascii_case("null") {
+        return String::new();
+    }
+    if t.parse::<f64>().is_ok() {
+        return t.to_string();
+    }
+    String::new()
 }
 
-fn eval_call(toks: &[String], vars: &Vars) -> String {
-    let Some(first) = toks.first() else { return String::new() };
+/// Returns `(rendered_value, already_escaped)`.
+fn eval_call(toks: &[String], vars: &Vars) -> (String, bool) {
+    let Some(first) = toks.first() else { return (String::new(), false) };
     let arg = |i: usize| toks.get(i + 1).map(|t| eval_arg(t, vars)).unwrap_or_default();
     match first.as_str() {
-        "url_encode" => url_encode(&arg(0)),
-        "json_encode" => json_escape(&arg(0)),
-        "link_to" => format!("<a href=\"{}\">{}</a>", arg(0), arg(1)),
-        _ => eval_arg(first, vars),
+        "url_encode" => (url_encode(&arg(0)), true),
+        "json_encode" => (json_escape(&arg(0)), true),
+        "html_encode" => (html_escape(&arg(0)), true),
+        "link_to" => (format!("<a href=\"{}\">{}</a>", arg(0), arg(1)), true),
+        _ => (eval_arg(first, vars), false),
     }
 }
 
@@ -197,39 +327,61 @@ fn truthy(s: &str) -> bool {
     !(s.is_empty() || s.eq_ignore_ascii_case("false") || s == "0")
 }
 
-fn render_nodes(nodes: &[Node], vars: &Vars, out: &mut String) {
+fn render_nodes(nodes: &[Node], vars: &Vars, mode: EscapeMode, out: &mut String) {
     for n in nodes {
         match n {
             Node::Text(t) => out.push_str(t),
             Node::Expr { tokens, raw } => {
-                let v = eval_call(tokens, vars);
-                let helper = matches!(tokens[0].as_str(), "link_to" | "url_encode" | "json_encode");
-                if *raw || helper {
+                let (v, helper) = eval_call(tokens, vars);
+                if helper {
                     out.push_str(&v);
                 } else {
-                    out.push_str(&html_escape(&v));
+                    match mode {
+                        EscapeMode::Html => {
+                            if *raw {
+                                out.push_str(&v);
+                            } else {
+                                out.push_str(&html_escape(&v));
+                            }
+                        }
+                        EscapeMode::Plain => out.push_str(&v),
+                        EscapeMode::Json => out.push_str(&json_escape(&v)),
+                    }
                 }
             }
             Node::Block { name, args, then, other } => {
                 let a = |i: usize| args.get(i).map(|t| eval_arg(t, vars)).unwrap_or_default();
                 let cond = match name.as_str() {
                     "if_equals" => a(0).eq_ignore_ascii_case(&a(1)),
+                    "if_not_equals" => !a(0).eq_ignore_ascii_case(&a(1)),
                     "if_exist" => !a(0).is_empty(),
                     "if" => truthy(&a(0)),
                     "unless" => !truthy(&a(0)),
                     _ => false,
                 };
-                render_nodes(if cond { then } else { other }, vars, out);
+                render_nodes(if cond { then } else { other }, vars, mode, out);
             }
         }
     }
 }
 
-pub fn render(template: &str, vars: &Vars) -> String {
+pub fn render_with_mode(template: &str, vars: &Vars, mode: EscapeMode) -> String {
     let nodes = parse(lex(template));
     let mut out = String::new();
-    render_nodes(&nodes, vars, &mut out);
+    render_nodes(&nodes, vars, mode, &mut out);
     out
+}
+
+pub fn render(template: &str, vars: &Vars) -> String {
+    render_with_mode(template, vars, EscapeMode::Html)
+}
+
+pub fn render_plain(template: &str, vars: &Vars) -> String {
+    render_with_mode(template, vars, EscapeMode::Plain)
+}
+
+pub fn render_json(template: &str, vars: &Vars) -> String {
+    render_with_mode(template, vars, EscapeMode::Json)
 }
 
 // --------------------------------------------------------------- helpers
@@ -329,6 +481,7 @@ mod tests {
         let v = vars(&[("Name", "Tom & Jerry")]);
         assert_eq!(render("{{Name}}", &v), "Tom &amp; Jerry");
         assert_eq!(render("{{{Name}}}", &v), "Tom & Jerry");
+        assert_eq!(render_plain("{{Name}}", &v), "Tom & Jerry");
     }
 
     #[test]
@@ -337,6 +490,50 @@ mod tests {
         let t = "{{#if_equals ItemType \"Movie\"}}M{{else}}other{{/if_equals}}";
         assert_eq!(render(t, &v), "M");
         assert_eq!(render(t, &vars(&[("ItemType", "Episode")])), "other");
+    }
+
+    #[test]
+    fn unquoted_bool_and_number_literals() {
+        let t = "{{#if_equals PlayedToCompletion true}}done{{else}}stopped{{/if_equals}}";
+        assert_eq!(render_plain(t, &vars(&[("PlayedToCompletion", "true")])), "done");
+        assert_eq!(render_plain(t, &vars(&[("PlayedToCompletion", "false")])), "stopped");
+        assert_eq!(render_plain(t, &vars(&[])), "stopped");
+
+        let n = "{{#if_equals SeasonNumber 1}}S1{{else}}S?{{/if_equals}}";
+        assert_eq!(render_plain(n, &vars(&[("SeasonNumber", "1")])), "S1");
+    }
+
+    #[test]
+    fn else_if_chain_and_if_not_equals() {
+        let t = "{{#if_equals A 'x'}}1{{else if_equals A 'y'}}2{{else}}3{{/if_equals}}";
+        assert_eq!(render_plain(t, &vars(&[("A", "x")])), "1");
+        assert_eq!(render_plain(t, &vars(&[("A", "y")])), "2");
+        assert_eq!(render_plain(t, &vars(&[("A", "z")])), "3");
+        assert_eq!(
+            render_plain("{{#if_not_equals A 'x'}}ok{{/if_not_equals}}", &vars(&[("A", "y")])),
+            "ok"
+        );
+    }
+
+    #[test]
+    fn whitespace_control_and_block_comments() {
+        let v = vars(&[("A", "x")]);
+        assert_eq!(render_plain("hello   {{~A~}}   world", &v), "helloxworld");
+        assert_eq!(render_plain("a{{!-- hidden {{Tag}} --}}b", &v), "ab");
+    }
+
+    #[test]
+    fn json_mode_keeps_valid_json_without_double_escaping() {
+        let v = vars(&[
+            ("Overview", "He said \"hello\"\nLine 2"),
+            ("Name", "Tom & Jerry"),
+        ]);
+        let t = r#"{"desc": "> {{{Overview}}}", "name": "{{Name}}", "enc": "{{json_encode Name}}"}"#;
+        let out = render_json(t, &v);
+        let parsed: serde_json::Value = serde_json::from_str(&out).expect("valid json");
+        assert_eq!(parsed["desc"], "> He said \"hello\"\nLine 2");
+        assert_eq!(parsed["name"], "Tom & Jerry");
+        assert_eq!(parsed["enc"], "Tom & Jerry");
     }
 
     #[test]
@@ -356,7 +553,10 @@ mod tests {
             render("{{link_to \"http://x\" Name}}", &vars(&[("Name", "n")])),
             "<a href=\"http://x\">n</a>"
         );
-        assert_eq!(render("{{link_to (url_encode Name) \"t\"}}", &vars(&[("Name", "a b")])), "<a href=\"a%20b\">t</a>");
+        assert_eq!(
+            render("{{link_to (url_encode Name) \"t\"}}", &vars(&[("Name", "a b")])),
+            "<a href=\"a%20b\">t</a>"
+        );
     }
 
     #[test]

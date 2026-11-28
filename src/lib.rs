@@ -15,7 +15,8 @@ mod template;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use template::{format_utc, pad_num, render, ticks_to_hms, Vars};
+use std::collections::HashMap;
+use template::{format_utc, pad_num, render, render_json, render_plain, ticks_to_hms, Vars};
 
 wit_bindgen::generate!({
     path: "wit",
@@ -28,8 +29,8 @@ use ferrofin::plugin::host;
 // ProviderDescriptor, TaskDescriptor, WebTransform) at the crate root, so only import the rest.
 use ferrofin::plugin::types::{HttpRequest, HttpResponse, ItemQuery, LogLevel};
 
-/// MUST equal `guid` under [package.metadata.ferrofin] in Cargo.toml.
-const PLUGIN_ID: &str = "228e29dd-d211-401c-ab76-372c81280e25";
+/// Compiled from `[package.metadata.ferrofin]` in Cargo.toml via build.rs.
+const PLUGIN_ID: &str = env!("FERROFIN_PLUGIN_GUID");
 const MAX_LIBRARY_ITEMS_PER_EVENT: usize = 25;
 
 // ------------------------------------------------------- host wrappers
@@ -89,6 +90,8 @@ struct Destination {
     target: String,
     /// Handlebars template; empty = built-in default for the notification type.
     template: String,
+    /// Optional per-notification-type template overrides (e.g. PlaybackStart, PlaybackStop).
+    templates: HashMap<String, String>,
     /// Jellyfin-style type names: PlaybackStart, ItemAdded, UserCreated, ...
     notification_types: Vec<String>,
     /// Empty = all item types. e.g. Movie, Episode, Season, Series, Audio, MusicAlbum.
@@ -106,6 +109,8 @@ struct Destination {
     avatar_url: String,
     embed_color: String,
     mention_type: String,
+    // Telegram
+    parse_mode: String,
     // Gotify / Pushover / ntfy
     priority: Option<i64>,
     // Gotify / Pushbullet / Pushover / ntfy
@@ -128,6 +133,7 @@ impl Default for Destination {
             token: String::new(),
             target: String::new(),
             template: String::new(),
+            templates: HashMap::new(),
             notification_types: vec![],
             item_types: vec![],
             user_filter: vec![],
@@ -140,6 +146,7 @@ impl Default for Destination {
             avatar_url: String::new(),
             embed_color: String::new(),
             mention_type: String::new(),
+            parse_mode: String::new(),
             priority: None,
             title: String::new(),
             user_token: String::new(),
@@ -179,8 +186,9 @@ fn normalize(event: &str) -> String {
 /// jellyfin-variable <- candidate payload keys (first non-empty wins).
 /// Payload keys are flattened as `Parent_Child`, and every leaf is also exposed by its own name.
 const ALIASES: &[(&str, &[&str])] = &[
-    ("Username", &["UserName", "User_Name", "User_Username", "Username", "User"]),
-    ("UserId", &["UserId", "User_Id", "User_ID"]),
+    ("Username", &["UserName", "User_Name", "User_Username", "Username", "User", "Session_UserName"]),
+    ("UserId", &["UserId", "User_Id", "User_ID", "Session_UserId"]),
+    ("ServerId", &["ServerId", "Server_Id"]),
     ("DeviceName", &["DeviceName", "Session_DeviceName"]),
     ("DeviceId", &["DeviceId", "Session_DeviceId"]),
     ("ClientName", &["ClientName", "Client", "Session_Client"]),
@@ -191,20 +199,20 @@ const ALIASES: &[(&str, &[&str])] = &[
     ("RunTimeTicks", &["RunTimeTicks", "Item_RunTimeTicks", "NowPlayingItem_RunTimeTicks"]),
     ("PlaybackPositionTicks", &["PlaybackPositionTicks", "PositionTicks", "PlayState_PositionTicks"]),
     ("PlayMethod", &["PlayMethod", "PlayState_PlayMethod", "PlaybackInfo_PlayMethod"]),
-    ("PlayedToCompletion", &["PlayedToCompletion"]),
+    ("PlayedToCompletion", &["PlayedToCompletion", "PlayState_PlayedToCompletion"]),
     ("IsPaused", &["IsPaused", "PlayState_IsPaused"]),
     ("IsAutomated", &["IsAutomated"]),
     ("MediaSourceId", &["MediaSourceId", "PlayState_MediaSourceId"]),
-    ("Overview", &["Overview", "Item_Overview"]),
-    ("Tagline", &["Tagline", "Item_Tagline"]),
-    ("Year", &["ProductionYear", "Item_ProductionYear"]),
-    ("SeriesName", &["SeriesName", "Item_SeriesName"]),
-    ("SeriesId", &["SeriesId", "Item_SeriesId"]),
-    ("SeasonNumber", &["ParentIndexNumber", "Item_ParentIndexNumber"]),
-    ("EpisodeNumber", &["IndexNumber", "Item_IndexNumber"]),
-    ("EpisodeNumberEnd", &["IndexNumberEnd", "Item_IndexNumberEnd"]),
-    ("Album", &["Album", "Item_Album"]),
-    ("Artist", &["Artists", "AlbumArtist", "Item_AlbumArtist"]),
+    ("Overview", &["Overview", "Item_Overview", "NowPlayingItem_Overview"]),
+    ("Tagline", &["Tagline", "Item_Tagline", "NowPlayingItem_Tagline"]),
+    ("Year", &["ProductionYear", "Item_ProductionYear", "NowPlayingItem_ProductionYear"]),
+    ("SeriesName", &["SeriesName", "Item_SeriesName", "NowPlayingItem_SeriesName"]),
+    ("SeriesId", &["SeriesId", "Item_SeriesId", "NowPlayingItem_SeriesId"]),
+    ("SeasonNumber", &["ParentIndexNumber", "Item_ParentIndexNumber", "NowPlayingItem_ParentIndexNumber"]),
+    ("EpisodeNumber", &["IndexNumber", "Item_IndexNumber", "NowPlayingItem_IndexNumber"]),
+    ("EpisodeNumberEnd", &["IndexNumberEnd", "Item_IndexNumberEnd", "NowPlayingItem_IndexNumberEnd"]),
+    ("Album", &["Album", "Item_Album", "NowPlayingItem_Album"]),
+    ("Artist", &["Artists", "AlbumArtist", "Item_AlbumArtist", "NowPlayingItem_AlbumArtist"]),
     ("PluginId", &["Id", "Plugin_Id"]),
     ("PluginName", &["Name", "Plugin_Name"]),
     ("PluginVersion", &["Version", "Plugin_Version"]),
@@ -382,7 +390,7 @@ fn build_vars(cfg: &Config, nt: &str, event_name: &str, payload: &Value) -> Vars
     v.insert("Timestamp".into(), ts.clone());
     v.insert("UtcTimestamp".into(), ts);
     v.insert("ServerName".into(), cfg.server_name.clone());
-    v.insert("ServerUrl".into(), cfg.server_url.clone());
+    v.insert("ServerUrl".into(), cfg.server_url.trim_end_matches('/').to_string());
     let un = v.get("Username").cloned().unwrap_or_default();
     v.insert("NotificationUsername".into(), un);
     let cn = v.get("ClientName").cloned().unwrap_or_default();
@@ -392,6 +400,8 @@ fn build_vars(cfg: &Config, nt: &str, event_name: &str, payload: &Value) -> Vars
     }
     if let Some(t) = v.get("PlaybackPositionTicks").and_then(|s| s.parse::<i64>().ok()) {
         v.insert("PlaybackPosition".into(), ticks_to_hms(t));
+    } else if v.contains_key("RunTime") && nt.starts_with("Playback") {
+        v.insert("PlaybackPosition".into(), "00:00:00".into());
     }
     for base in ["SeasonNumber", "EpisodeNumber", "EpisodeNumberEnd"] {
         pad_num(&mut v, base);
@@ -461,21 +471,171 @@ fn parse_color(s: &str) -> u32 {
     t.parse::<u32>().unwrap_or(0x00A4DC)
 }
 
+fn default_event_color(nt: &str, vars: &Vars) -> u32 {
+    match nt {
+        "PlaybackStart" => 3_394_611,
+        "PlaybackStop" => {
+            if vars.get("PlayedToCompletion").is_some_and(|v| v.eq_ignore_ascii_case("true")) {
+                3_381_759
+            } else {
+                15_737_923
+            }
+        }
+        _ => 0x00A4DC,
+    }
+}
+
+fn mention_text(raw: &str) -> String {
+    match raw.trim().to_ascii_lowercase().as_str() {
+        "" => String::new(),
+        "everyone" => "@everyone".into(),
+        "here" => "@here".into(),
+        _ => raw.trim().to_string(),
+    }
+}
+
+fn pick_template<'a>(d: &'a Destination, nt: &str) -> &'a str {
+    if let Some((_, tpl)) =
+        d.templates.iter().find(|(k, v)| k.eq_ignore_ascii_case(nt) && !v.trim().is_empty())
+    {
+        return tpl.as_str();
+    }
+    if !d.template.trim().is_empty() {
+        return d.template.as_str();
+    }
+    default_template(nt)
+}
+
+fn with_dest_vars(d: &Destination, nt: &str, base: &Vars) -> Vars {
+    let mut vars = base.clone();
+    vars.insert("MentionType".into(), mention_text(&d.mention_type));
+    vars.insert("AvatarUrl".into(), d.avatar_url.trim().to_string());
+    let color = if d.embed_color.trim().is_empty() {
+        default_event_color(nt, base)
+    } else {
+        parse_color(&d.embed_color)
+    };
+    vars.insert("EmbedColor".into(), color.to_string());
+    if !d.bot_username.trim().is_empty() {
+        vars.insert("BotUsername".into(), d.bot_username.trim().to_string());
+        vars.insert("NotificationUsername".into(), d.bot_username.trim().to_string());
+    }
+    vars
+}
+
+fn is_http_url(v: &Value) -> bool {
+    v.as_str()
+        .map(|s| {
+            let t = s.trim();
+            t.starts_with("http://") || t.starts_with("https://")
+        })
+        .unwrap_or(false)
+}
+
+fn clean_discord_payload(d: &Destination, body: &mut Value) {
+    let Some(obj) = body.as_object_mut() else { return };
+
+    if obj.get("content").and_then(Value::as_str).is_some_and(|s| s.trim().is_empty()) {
+        obj.remove("content");
+    }
+    if !obj.contains_key("content") {
+        let m = mention_text(&d.mention_type);
+        if !m.is_empty() {
+            obj.insert("content".into(), json!(m));
+        }
+    }
+
+    if obj.get("username").and_then(Value::as_str).is_some_and(|s| s.trim().is_empty()) {
+        obj.remove("username");
+    }
+    if !obj.contains_key("username") && !d.bot_username.trim().is_empty() {
+        obj.insert("username".into(), json!(d.bot_username.trim()));
+    }
+
+    if obj.get("avatar_url").is_some_and(|v| !is_http_url(v)) {
+        obj.remove("avatar_url");
+    }
+    if !obj.contains_key("avatar_url") {
+        let av = json!(d.avatar_url.trim());
+        if is_http_url(&av) {
+            obj.insert("avatar_url".into(), av);
+        }
+    }
+
+    if let Some(embeds) = obj.get_mut("embeds").and_then(Value::as_array_mut) {
+        for embed in embeds.iter_mut() {
+            let Some(e) = embed.as_object_mut() else { continue };
+            if let Some(c_str) = e.get("color").and_then(Value::as_str).map(|s| s.to_string()) {
+                if c_str.trim().is_empty() {
+                    e.remove("color");
+                } else {
+                    e.insert("color".into(), json!(parse_color(&c_str)));
+                }
+            }
+            if let Some(desc) = e.get("description").and_then(Value::as_str) {
+                if desc.chars().count() > 4096 {
+                    e.insert("description".into(), json!(truncate(desc, 4096)));
+                }
+            }
+            if e.get("url").is_some_and(|v| !is_http_url(v)) {
+                e.remove("url");
+            }
+            for media_key in ["thumbnail", "image"] {
+                if let Some(m) = e.get_mut(media_key).and_then(Value::as_object_mut) {
+                    if m.get("url").is_some_and(|v| !is_http_url(v)) {
+                        e.remove(media_key);
+                    }
+                }
+            }
+            if let Some(author) = e.get_mut("author").and_then(Value::as_object_mut) {
+                if author.get("url").is_some_and(|v| !is_http_url(v)) {
+                    author.remove("url");
+                }
+                if author.get("icon_url").is_some_and(|v| !is_http_url(v)) {
+                    author.remove("icon_url");
+                }
+                if author.get("name").and_then(Value::as_str).is_some_and(|s| s.trim().is_empty()) {
+                    e.remove("author");
+                }
+            }
+            if let Some(footer) = e.get_mut("footer").and_then(Value::as_object_mut) {
+                if footer.get("icon_url").is_some_and(|v| !is_http_url(v)) {
+                    footer.remove("icon_url");
+                }
+                let text_empty = footer.get("text").and_then(Value::as_str).is_none_or(|s| s.trim().is_empty());
+                if text_empty && !footer.contains_key("icon_url") {
+                    e.remove("footer");
+                }
+            }
+        }
+    }
+}
+
 fn json_out(url: String, mut headers: Vec<(String, String)>, body: Value) -> Out {
     headers.push(("Content-Type".into(), "application/json".into()));
     Out { url, headers, body: serde_json::to_vec(&body).unwrap_or_default() }
 }
 
-fn build_request(d: &Destination, nt: &str, vars: &Vars) -> Result<Option<Out>, String> {
-    let tpl = if d.template.trim().is_empty() { default_template(nt) } else { d.template.as_str() };
-    let mut text = render(tpl, vars);
+fn build_request(d: &Destination, nt: &str, base_vars: &Vars) -> Result<Option<Out>, String> {
+    let vars = with_dest_vars(d, nt, base_vars);
+    let tpl = pick_template(d, nt);
+    let trimmed_tpl = tpl.trim_start();
+    let looks_like_json = trimmed_tpl.starts_with('{') || trimmed_tpl.starts_with('[');
+
+    let mut text = if matches!(d.kind.as_str(), "discord" | "generic") && looks_like_json {
+        render_json(tpl, &vars)
+    } else if d.kind == "telegram" && d.parse_mode.eq_ignore_ascii_case("HTML") {
+        render(tpl, &vars)
+    } else {
+        render_plain(tpl, &vars)
+    };
     if d.trim_whitespace {
         text = text.trim().to_string();
     }
-    let title = if d.title.is_empty() { nt.to_string() } else { render(&d.title, vars) };
+    let title = if d.title.is_empty() { nt.to_string() } else { render_plain(&d.title, &vars) };
     let base = d.url.trim_end_matches('/').to_string();
     let need = |v: &str, what: &str| -> Result<(), String> {
-        if v.is_empty() {
+        if v.trim().is_empty() {
             Err(format!("{} destination needs {what}", d.kind))
         } else {
             Ok(())
@@ -490,7 +650,7 @@ fn build_request(d: &Destination, nt: &str, vars: &Vars) -> Result<Option<Out>, 
         "generic" => {
             need(&d.url, "a URL")?;
             let body: Vec<u8> = if d.send_all_properties {
-                serde_json::to_vec(vars).unwrap_or_default()
+                serde_json::to_vec(&vars).unwrap_or_default()
             } else {
                 text.into_bytes()
             };
@@ -510,21 +670,25 @@ fn build_request(d: &Destination, nt: &str, vars: &Vars) -> Result<Option<Out>, 
         }
         "discord" => {
             need(&d.url, "a webhook URL")?;
-            let mut body = json!({ "embeds": [{
-                "description": truncate(&text, 4000),
-                "color": parse_color(&d.embed_color),
-            }]});
-            if !d.bot_username.is_empty() {
-                body["username"] = json!(d.bot_username);
-            }
-            if !d.avatar_url.is_empty() {
-                body["avatar_url"] = json!(d.avatar_url);
-            }
-            match d.mention_type.to_ascii_lowercase().as_str() {
-                "everyone" => body["content"] = json!("@everyone"),
-                "here" => body["content"] = json!("@here"),
-                _ => {}
-            }
+            let mut body = if text.trim_start().starts_with('{') {
+                let parsed: Value = serde_json::from_str(&text)
+                    .map_err(|e| format!("invalid Discord JSON template output: {e}"))?;
+                if !parsed.is_object() {
+                    return Err("Discord JSON template must render to a JSON object".into());
+                }
+                parsed
+            } else {
+                let color = if d.embed_color.trim().is_empty() {
+                    default_event_color(nt, &vars)
+                } else {
+                    parse_color(&d.embed_color)
+                };
+                json!({ "embeds": [{
+                    "description": truncate(&text, 4096),
+                    "color": color,
+                }]})
+            };
+            clean_discord_payload(d, &mut body);
             Ok(Some(json_out(d.url.clone(), vec![], body)))
         }
         "slack" => {
@@ -541,10 +705,17 @@ fn build_request(d: &Destination, nt: &str, vars: &Vars) -> Result<Option<Out>, 
         "telegram" => {
             need(&d.token, "a bot token")?;
             need(&d.target, "a chat id")?;
+            let mut body = json!({
+                "chat_id": d.target.trim(),
+                "text": truncate(&text, 4096),
+            });
+            if !d.parse_mode.trim().is_empty() {
+                body["parse_mode"] = json!(d.parse_mode.trim());
+            }
             Ok(Some(json_out(
-                format!("https://api.telegram.org/bot{}/sendMessage", d.token),
+                format!("https://api.telegram.org/bot{}/sendMessage", d.token.trim()),
                 vec![],
-                json!({ "chat_id": d.target, "text": truncate(&text, 4096) }),
+                body,
             )))
         }
         "gotify" => {
@@ -572,10 +743,10 @@ fn build_request(d: &Destination, nt: &str, vars: &Vars) -> Result<Option<Out>, 
                 body["device"] = json!(d.device);
             }
             if !d.message_url.is_empty() {
-                body["url"] = json!(render(&d.message_url, vars));
+                body["url"] = json!(render_plain(&d.message_url, &vars));
             }
             if !d.message_url_title.is_empty() {
-                body["url_title"] = json!(render(&d.message_url_title, vars));
+                body["url_title"] = json!(render_plain(&d.message_url_title, &vars));
             }
             if let Some(p) = d.priority {
                 body["priority"] = json!(p);
@@ -722,7 +893,18 @@ fn json_response(status: u16, body: Value) -> PluginResponse {
     }
 }
 
-/// POST /Plugins/{id}/web/test  (admin only). Body = a destination as JSON (unsaved is fine).
+fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
+    query.split('&').find_map(|pair| {
+        let (k, v) = pair.split_once('=')?;
+        if k == key && !v.is_empty() {
+            Some(v)
+        } else {
+            None
+        }
+    })
+}
+
+/// POST /Plugins/{id}/web/test?event=PlaybackStart  (admin only). Body = a destination as JSON (unsaved is fine).
 fn handle_test(req: &PluginRequest) -> PluginResponse {
     if !req.is_admin {
         return json_response(403, json!({ "ok": false, "error": "administrator required" }));
@@ -732,19 +914,55 @@ fn handle_test(req: &PluginRequest) -> PluginResponse {
         Ok(d) => d,
         Err(e) => return json_response(400, json!({ "ok": false, "error": format!("bad destination JSON: {e}") })),
     };
+    let nt = query_param(&req.query, "event")
+        .map(|s| s.to_string())
+        .or_else(|| d.notification_types.first().cloned())
+        .unwrap_or_else(|| "PlaybackStart".into());
+    let nt = normalize(&nt);
     let cfg = load_config();
-    let payload = json!({
-        "UserName": "TestUser",
-        "DeviceName": "Test Device",
-        "ClientName": "Ferrofin Webhook",
-        "ItemName": "Test Movie",
-        "ItemType": "Movie",
-        "RunTimeTicks": 72_000_000_000i64,
-        "PlaybackPositionTicks": 18_000_000_000i64,
-    });
-    let vars = build_vars(&cfg, "PlaybackStart", "Test", &payload);
-    match deliver(&d, "PlaybackStart", &vars) {
-        Ok(true) => json_response(200, json!({ "ok": true })),
+    let is_episode = !d.item_types.is_empty()
+        && d.item_types.iter().any(|t| t.eq_ignore_ascii_case("Episode"))
+        && !d.item_types.iter().any(|t| t.eq_ignore_ascii_case("Movie"));
+    let played_to_completion = nt.eq_ignore_ascii_case("PlaybackStop");
+    let payload = if is_episode {
+        json!({
+            "UserName": "TestUser",
+            "UserId": "00000000000000000000000000000001",
+            "ServerId": "00000000000000000000000000000000",
+            "DeviceName": "Test Device",
+            "ClientName": "Ferrofin Webhook",
+            "ItemId": "00000000000000000000000000000002",
+            "ItemName": "Pilot",
+            "SeriesName": "Test Series",
+            "ParentIndexNumber": 1,
+            "IndexNumber": 2,
+            "ItemType": "Episode",
+            "Overview": "This is a sample episode overview for testing your webhook template.",
+            "ProductionYear": 2025,
+            "RunTimeTicks": 36_000_000_000i64,
+            "PlaybackPositionTicks": if played_to_completion { 36_000_000_000i64 } else { 9_000_000_000i64 },
+            "PlayedToCompletion": played_to_completion,
+        })
+    } else {
+        json!({
+            "UserName": "TestUser",
+            "UserId": "00000000000000000000000000000001",
+            "ServerId": "00000000000000000000000000000000",
+            "DeviceName": "Test Device",
+            "ClientName": "Ferrofin Webhook",
+            "ItemId": "00000000000000000000000000000002",
+            "ItemName": "Test Movie",
+            "ItemType": "Movie",
+            "Overview": "This is a sample movie overview for testing your webhook template.",
+            "ProductionYear": 2025,
+            "RunTimeTicks": 72_000_000_000i64,
+            "PlaybackPositionTicks": if played_to_completion { 72_000_000_000i64 } else { 18_000_000_000i64 },
+            "PlayedToCompletion": played_to_completion,
+        })
+    };
+    let vars = build_vars(&cfg, &nt, "Test", &payload);
+    match deliver(&d, &nt, &vars) {
+        Ok(true) => json_response(200, json!({ "ok": true, "event": nt })),
         Ok(false) => json_response(200, json!({ "ok": false, "error": "message was empty, nothing sent" })),
         Err(e) => json_response(200, json!({ "ok": false, "error": e })),
     }
@@ -758,9 +976,9 @@ impl Guest for Component {
     fn descriptor() -> PluginDescriptor {
         PluginDescriptor {
             id: PLUGIN_ID.into(),
-            name: "Webhook".into(),
+            name: env!("FERROFIN_PLUGIN_NAME").into(),
             version: env!("CARGO_PKG_VERSION").into(),
-            description: "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook.".into(),
+            description: env!("FERROFIN_PLUGIN_DESCRIPTION").into(),
         }
     }
 
@@ -794,7 +1012,13 @@ impl Guest for Component {
             .map(|s| s.to_string())
             .collect()
         } else {
-            vec!["*".into()]
+            let list: Vec<String> = env!("FERROFIN_PLUGIN_EGRESS")
+                .split(',')
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+                .collect();
+            if list.is_empty() { vec!["*".into()] } else { list }
         }
     }
 
@@ -843,3 +1067,188 @@ impl Guest for Component {
 }
 
 export!(Component);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn sample_vars(pairs: &[(&str, &str)]) -> Vars {
+        let mut v = Vars::new();
+        for (k, val) in pairs {
+            v.insert((*k).to_string(), (*val).to_string());
+        }
+        v
+    }
+
+    #[test]
+    fn discord_json_template_played_and_stopped() {
+        let start_tpl = r#"{
+            "content": "{{MentionType}}",
+            "avatar_url": "{{ServerUrl}}/Users/{{UserId}}/Images/Primary",
+            "username": "{{NotificationUsername}}",
+            "embeds": [{
+                "author": {
+                    {{#if_equals ItemType 'Episode'}}
+                        "name": "Playback Started • {{{SeriesName}}} S{{SeasonNumber00}}E{{EpisodeNumber00}} ~ {{{Name}}}",
+                    {{else}}
+                        "name": "Playback Started • {{{Name}}} ({{Year}})",
+                    {{/if_equals}}
+                    "url": "{{ServerUrl}}/web/#/details?id={{ItemId}}&serverId={{ServerId}}"
+                },
+                "thumbnail": {
+                    "url": "{{ServerUrl}}/Items/{{ItemId}}/Images/Primary"
+                },
+                "description": "> {{{Overview}}}\n\n``[{{PlaybackPosition}}/{{RunTime}}]``",
+                "color": "3394611",
+                "footer": {
+                    "text": "{{{ServerName}}}",
+                    "icon_url": "{{AvatarUrl}}"
+                },
+                "timestamp": "{{Timestamp}}"
+            }]
+        }"#;
+
+        let stop_tpl = r#"{
+            "content": "{{MentionType}}",
+            "avatar_url": "{{ServerUrl}}/Users/{{UserId}}/Images/Primary",
+            "username": "{{NotificationUsername}}",
+            "embeds": [{
+                "author": {
+                    {{#if_equals ItemType 'Episode'}}
+                        {{#if_equals PlayedToCompletion true}}
+                            "name": "Playback Completed • {{{SeriesName}}} S{{SeasonNumber00}}E{{EpisodeNumber00}} ~ {{{Name}}}",
+                        {{else}}
+                            "name": "Playback Stopped • {{{SeriesName}}} S{{SeasonNumber00}}E{{EpisodeNumber00}} ~ {{{Name}}}",
+                        {{/if_equals}}
+                    {{else}}
+                        {{#if_equals PlayedToCompletion true}}
+                            "name": "Playback Completed • {{{Name}}} ({{Year}})",
+                        {{else}}
+                            "name": "Playback Stopped • {{{Name}}} ({{Year}})",
+                        {{/if_equals}}
+                    {{/if_equals}}
+                    "url": "{{ServerUrl}}/web/#/details?id={{ItemId}}&serverId={{ServerId}}"
+                },
+                "thumbnail": {
+                    "url": "{{ServerUrl}}/Items/{{ItemId}}/Images/Primary"
+                },
+                "description": "> {{{Overview}}}\n\n``[{{PlaybackPosition}}/{{RunTime}}]``",
+                {{#if_equals PlayedToCompletion true}}
+                    "color": "3381759",
+                {{else}}
+                    "color": "15737923",
+                {{/if_equals}}
+                "footer": {
+                    "text": "{{{ServerName}}}",
+                    "icon_url": "{{AvatarUrl}}"
+                },
+                "timestamp": "{{Timestamp}}"
+            }]
+        }"#;
+
+        let mut d = Destination {
+            kind: "discord".into(),
+            url: "https://discord.com/api/webhooks/123/abc".into(),
+            mention_type: "Here".into(),
+            ..Default::default()
+        };
+        d.templates.insert("PlaybackStart".into(), start_tpl.into());
+        d.templates.insert("PlaybackStop".into(), stop_tpl.into());
+
+        let vars = sample_vars(&[
+            ("ServerUrl", "https://media.example.com"),
+            ("ServerName", "Home & Theater"),
+            ("ServerId", "srv1"),
+            ("UserId", "u1"),
+            ("NotificationUsername", "Alice"),
+            ("ItemId", "it1"),
+            ("ItemType", "Episode"),
+            ("SeriesName", "Tom & Jerry"),
+            ("SeasonNumber00", "01"),
+            ("EpisodeNumber00", "05"),
+            ("Name", "Pilot \"One\""),
+            ("Overview", "Line 1 \"quoted\"\nLine 2"),
+            ("PlaybackPosition", "00:10:00"),
+            ("RunTime", "00:45:00"),
+            ("PlayedToCompletion", "true"),
+            ("Timestamp", "2026-11-29T00:00:00Z"),
+        ]);
+
+        let out_start = build_request(&d, "PlaybackStart", &vars).unwrap().unwrap();
+        let json_start: Value = serde_json::from_slice(&out_start.body).unwrap();
+        assert_eq!(json_start["content"], "@here");
+        assert_eq!(json_start["username"], "Alice");
+        assert_eq!(json_start["avatar_url"], "https://media.example.com/Users/u1/Images/Primary");
+        assert_eq!(
+            json_start["embeds"][0]["author"]["name"],
+            "Playback Started • Tom & Jerry S01E05 ~ Pilot \"One\""
+        );
+        assert_eq!(json_start["embeds"][0]["color"], 3394611);
+        assert!(json_start["embeds"][0]["footer"].get("icon_url").is_none());
+
+        let out_stop = build_request(&d, "PlaybackStop", &vars).unwrap().unwrap();
+        let json_stop: Value = serde_json::from_slice(&out_stop.body).unwrap();
+        assert_eq!(
+            json_stop["embeds"][0]["author"]["name"],
+            "Playback Completed • Tom & Jerry S01E05 ~ Pilot \"One\""
+        );
+        assert_eq!(json_stop["embeds"][0]["color"], 3381759);
+    }
+
+    #[test]
+    fn discord_plain_template_wraps_in_embed() {
+        let d = Destination {
+            kind: "discord".into(),
+            url: "https://discord.com/api/webhooks/123/abc".into(),
+            template: "{{Username}} played {{Name}}".into(),
+            embed_color: "#FF00AA".into(),
+            ..Default::default()
+        };
+        let vars = sample_vars(&[("Username", "Bob"), ("Name", "Tom & Jerry")]);
+        let out = build_request(&d, "PlaybackStart", &vars).unwrap().unwrap();
+        let body: Value = serde_json::from_slice(&out.body).unwrap();
+        assert_eq!(body["embeds"][0]["description"], "Bob played Tom & Jerry");
+        assert_eq!(body["embeds"][0]["color"], 0xFF00AA);
+    }
+
+    #[test]
+    fn telegram_parse_mode_controls_html_escaping() {
+        let vars = sample_vars(&[("Name", "Tom & Jerry")]);
+        let d_plain = Destination {
+            kind: "telegram".into(),
+            token: "tok".into(),
+            target: "123".into(),
+            template: "Playing {{Name}}".into(),
+            ..Default::default()
+        };
+        let out_plain = build_request(&d_plain, "PlaybackStart", &vars).unwrap().unwrap();
+        let body_plain: Value = serde_json::from_slice(&out_plain.body).unwrap();
+        assert_eq!(body_plain["text"], "Playing Tom & Jerry");
+        assert!(body_plain.get("parse_mode").is_none());
+
+        let d_html = Destination {
+            parse_mode: "HTML".into(),
+            template: "<b>{{Name}}</b>".into(),
+            ..d_plain
+        };
+        let out_html = build_request(&d_html, "PlaybackStart", &vars).unwrap().unwrap();
+        let body_html: Value = serde_json::from_slice(&out_html.body).unwrap();
+        assert_eq!(body_html["text"], "<b>Tom &amp; Jerry</b>");
+        assert_eq!(body_html["parse_mode"], "HTML");
+    }
+
+    #[test]
+    fn generic_json_template_escapes_strings() {
+        let vars = sample_vars(&[("Name", "Movie \"X\""), ("NotificationType", "PlaybackStart")]);
+        let d = Destination {
+            kind: "generic".into(),
+            url: "https://example.com/hook".into(),
+            template: r#"{"event":"{{NotificationType}}","title":"{{{Name}}}"}"#.into(),
+            ..Default::default()
+        };
+        let out = build_request(&d, "PlaybackStart", &vars).unwrap().unwrap();
+        let body: Value = serde_json::from_slice(&out.body).unwrap();
+        assert_eq!(body["event"], "PlaybackStart");
+        assert_eq!(body["title"], "Movie \"X\"");
+    }
+}

@@ -6,7 +6,7 @@
 # ─────────────────────────────────────────────────────────────────────────
 [package]
 name = "ferrofin-plugin-webhook"
-version = "0.2.1"
+version = "0.2.2"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook."
@@ -23,7 +23,7 @@ publish = false
 guid = "228e29dd-d211-401c-ab76-372c81280e25"
 name = "Webhook"
 description = "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook."
-owner = "mangoleaf"
+owner = "vip20"
 category = "General"
 # Public network reach. "*" because destination URLs are user-configured
 # (Discord/Slack/Telegram/Gotify/self-hosted ntfy/generic webhooks). The server
