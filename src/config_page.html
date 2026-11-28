@@ -1,32 +1,39 @@
 <div id="FerrofinWebhookPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
 <style>
-  #FerrofinWebhookPage .content-primary { max-width: 780px; }
+  #FerrofinWebhookPage .content-primary { max-width: 860px; }
   #FerrofinWebhookPage .wh-card {
-    border: 1px solid rgba(128, 128, 128, 0.32);
+    border: 1px solid rgba(128, 128, 128, 0.35);
     border-radius: 6px;
-    padding: 1.25em 1.4em;
+    padding: 1.2em 1.35em;
     margin: 1.25em 0;
   }
-  #FerrofinWebhookPage .wh-card-head {
+  #FerrofinWebhookPage .wh-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: .75em;
-    margin-bottom: 1em;
+    flex-wrap: wrap;
     padding-bottom: .75em;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.2);
+    margin-bottom: 1em;
+    border-bottom: 1px solid rgba(128, 128, 128, 0.22);
   }
-  #FerrofinWebhookPage .wh-card-title { font-size: 1.1em; font-weight: 600; margin: 0; }
-  #FerrofinWebhookPage .wh-actions { display: flex; gap: .5em; align-items: center; }
-  #FerrofinWebhookPage .wh-field { margin: 1em 0; }
-  #FerrofinWebhookPage .wh-field > label { display: block; margin-bottom: .35em; font-weight: 500; }
+  #FerrofinWebhookPage .wh-head-left { display: flex; align-items: center; gap: .6em; cursor: pointer; }
+  #FerrofinWebhookPage .wh-title { font-size: 1.1em; font-weight: 600; margin: 0; }
+  #FerrofinWebhookPage .wh-actions { display: flex; gap: .5em; align-items: center; flex-wrap: wrap; }
+  #FerrofinWebhookPage .wh-row { margin: .95em 0; }
+  #FerrofinWebhookPage .wh-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: .85em;
+  }
+  #FerrofinWebhookPage label.wh-l { display: block; margin-bottom: .32em; font-weight: 500; }
   #FerrofinWebhookPage input[type=text],
   #FerrofinWebhookPage input[type=number],
   #FerrofinWebhookPage select,
   #FerrofinWebhookPage textarea {
     width: 100%;
     box-sizing: border-box;
-    padding: .55em .65em;
+    padding: .52em .65em;
     color: inherit;
     background: transparent;
     border: 1px solid rgba(128, 128, 128, 0.45);
@@ -35,58 +42,89 @@
   }
   #FerrofinWebhookPage select option { color: #111; background: #fff; }
   #FerrofinWebhookPage textarea {
-    min-height: 9em;
+    min-height: 7.5em;
     font-family: monospace;
     font-size: .9em;
     line-height: 1.45;
     resize: vertical;
   }
-  #FerrofinWebhookPage .wh-desc { font-size: .88em; opacity: .72; margin-top: .3em; }
+  #FerrofinWebhookPage .wh-desc { font-size: .88em; opacity: .74; margin-top: .28em; line-height: 1.4; }
   #FerrofinWebhookPage .wh-checks {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
     gap: .45em .8em;
     margin-top: .4em;
   }
   #FerrofinWebhookPage .wh-checks label { display: flex; align-items: center; gap: .45em; cursor: pointer; }
-  #FerrofinWebhookPage .wh-tpl-head {
+  #FerrofinWebhookPage .wh-ev-box {
+    border: 1px solid rgba(128, 128, 128, 0.28);
+    border-radius: 5px;
+    padding: .9em 1em;
+    margin: .75em 0;
+  }
+  #FerrofinWebhookPage .wh-ev-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: .5em;
+    gap: .75em;
     flex-wrap: wrap;
-    margin-bottom: .4em;
+    margin-bottom: .6em;
   }
-  #FerrofinWebhookPage .wh-tpl-controls { display: flex; gap: .5em; align-items: center; }
-  #FerrofinWebhookPage .wh-tpl-controls select { width: auto; }
-  #FerrofinWebhookPage details { margin: .9em 0; }
-  #FerrofinWebhookPage summary { cursor: pointer; font-weight: 500; opacity: .88; padding: .2em 0; }
-  #FerrofinWebhookPage .wh-msg { margin: .75em 0 0 0; font-size: .9em; }
-  #FerrofinWebhookPage .wh-msg.ok { color: #4caf50; }
-  #FerrofinWebhookPage .wh-msg.err { color: #f44336; }
-  #FerrofinWebhookPage .wh-footer { display: flex; gap: .75em; margin-top: 1.5em; }
+  #FerrofinWebhookPage .wh-ev-name { font-weight: 600; font-size: .98em; }
+  #FerrofinWebhookPage .wh-color-row { display: flex; align-items: center; gap: .55em; flex-wrap: wrap; }
+  #FerrofinWebhookPage .wh-color-row input[type=color] {
+    width: 2.6em;
+    height: 2.2em;
+    padding: .1em;
+    border: 1px solid rgba(128, 128, 128, 0.45);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+  }
+  #FerrofinWebhookPage .wh-color-row input[type=text] { width: 9.5em; }
+  #FerrofinWebhookPage .wh-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .6em;
+    flex-wrap: wrap;
+    margin-bottom: .35em;
+  }
+  #FerrofinWebhookPage details { margin: .85em 0; }
+  #FerrofinWebhookPage summary { cursor: pointer; font-weight: 500; padding: .2em 0; }
+  #FerrofinWebhookPage .wh-status { margin: .65em 0 0 0; font-size: .92em; }
+  #FerrofinWebhookPage .wh-status.ok { color: #4caf50; }
+  #FerrofinWebhookPage .wh-status.err { color: #f44336; }
+  #FerrofinWebhookPage .wh-footer { display: flex; gap: .75em; align-items: center; flex-wrap: wrap; margin-top: 1.25em; }
+  #FerrofinWebhookPage button.wh-sm { padding: .35em .75em; font-size: .88em; }
 </style>
 
 <div data-role="content">
 <div class="content-primary">
-  <h2>Webhook</h2>
-  <p class="wh-desc">Send notifications to Discord, Telegram, or a generic HTTP webhook.</p>
+  <h2>Webhook Notifications</h2>
+  <p class="wh-desc">Configure Discord, Telegram, or Generic HTTP webhooks. All selected events and their colors/templates can be configured together below.</p>
 
-  <div class="wh-field">
-    <label for="wh-server-name">Server Name</label>
-    <input type="text" id="wh-server-name" class="emby-input" placeholder="My Server">
-  </div>
-  <div class="wh-field">
-    <label for="wh-server-url">Server URL</label>
-    <input type="text" id="wh-server-url" class="emby-input" placeholder="https://media.example.com">
-    <div class="wh-desc">Optional. Used for links and artwork URLs in templates.</div>
+  <div class="wh-grid">
+    <div class="wh-row">
+      <label class="wh-l" for="wh-server-name">Server Name</label>
+      <input type="text" id="wh-server-name" class="emby-input" placeholder="My Server">
+      <div class="wh-desc">Available as {{ServerName}}</div>
+    </div>
+    <div class="wh-row">
+      <label class="wh-l" for="wh-server-url">Server URL</label>
+      <input type="text" id="wh-server-url" class="emby-input" placeholder="https://media.example.com">
+      <div class="wh-desc">Available as {{ServerUrl}} (used for links &amp; images)</div>
+    </div>
   </div>
 
   <div id="wh-list"></div>
 
   <div class="wh-footer">
-    <button type="button" id="wh-add" class="raised emby-button">Add Destination</button>
+    <button type="button" id="wh-add-discord" class="raised emby-button">Add Discord</button>
+    <button type="button" id="wh-add-telegram" class="raised emby-button">Add Telegram</button>
+    <button type="button" id="wh-add-generic" class="raised emby-button">Add Generic HTTP</button>
     <button type="button" id="wh-save" class="raised button-submit emby-button">Save</button>
+    <span id="wh-save-msg" class="wh-desc" style="margin:0"></span>
   </div>
 </div>
 </div>
@@ -96,8 +134,8 @@
   var PLUGIN_ID = "__PLUGIN_ID__";
   var page = document.querySelector('#FerrofinWebhookPage');
   var cfg = { server_name: '', server_url: '', destinations: [] };
-  var activeTplKey = {};
-  var testMsg = {};
+  var collapsed = {};
+  var statusMsg = {};
 
   var COMMON_EVENTS = [
     ['PlaybackStart', 'Playback Start'],
@@ -129,6 +167,16 @@
     ['Generic', 'Generic']
   ];
 
+  var DEFAULT_COLORS = {
+    PlaybackStart: '#33cc33',
+    PlaybackStop: '#f02443',
+    PlaybackProgress: '#00a4dc',
+    ItemAdded: '#3399ff',
+    ItemDeleted: '#e67e22',
+    AuthenticationSuccess: '#2ecc71',
+    AuthenticationFailure: '#e74c3c'
+  };
+
   var ITEM_TYPES = ['Movie', 'Episode', 'Season', 'Series', 'Audio', 'MusicAlbum', 'Video'];
   var KINDS = [['discord', 'Discord'], ['telegram', 'Telegram'], ['generic', 'Generic HTTP']];
 
@@ -150,7 +198,7 @@
     '            "url": "{{ServerUrl}}/Items/{{ItemId}}/Images/Primary"',
     '        },',
     '        "description": "> {{{Overview}}}\\n\\n``[{{PlaybackPosition}}/{{RunTime}}]``",',
-    '        "color": "3394611",',
+    '        "color": "{{EmbedColor}}",',
     '        "footer": {',
     '            "text": "{{{ServerName}}}",',
     '            "icon_url": "{{AvatarUrl}}"',
@@ -186,11 +234,7 @@
     '            "url": "{{ServerUrl}}/Items/{{ItemId}}/Images/Primary"',
     '        },',
     '        "description": "> {{{Overview}}}\\n\\n``[{{PlaybackPosition}}/{{RunTime}}]``",',
-    '        {{#if_equals PlayedToCompletion true}}',
-    '            "color": "3381759",',
-    '        {{else}}',
-    '            "color": "15737923",',
-    '        {{/if_equals}}',
+    '        "color": "{{EmbedColor}}",',
     '        "footer": {',
     '            "text": "{{{ServerName}}}",',
     '            "icon_url": "{{AvatarUrl}}"',
@@ -231,11 +275,32 @@
     });
   }
 
-  function newDest() {
+  function toHexColor(val, fallback) {
+    var s = String(val || '').trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) { return s.toLowerCase(); }
+    if (/^[0-9a-fA-F]{6}$/.test(s)) { return '#' + s.toLowerCase(); }
+    var n = parseInt(s, 10);
+    if (!isNaN(n) && n >= 0 && n <= 0xFFFFFF) {
+      return '#' + ('000000' + n.toString(16)).slice(-6);
+    }
+    return fallback || '#00a4dc';
+  }
+
+  function eventLabel(code) {
+    var all = COMMON_EVENTS.concat(MORE_EVENTS);
+    for (var k = 0; k < all.length; k++) {
+      if (all[k][0] === code) { return all[k][1]; }
+    }
+    return code;
+  }
+
+  function newDest(kind) {
+    kind = kind || 'discord';
+    var labels = { discord: 'Discord', telegram: 'Telegram', generic: 'Generic HTTP' };
     return {
-      name: 'Discord',
+      name: labels[kind] || 'Destination',
       enabled: true,
-      kind: 'discord',
+      kind: kind,
       url: '',
       token: '',
       target: '',
@@ -252,8 +317,9 @@
       bot_username: '',
       avatar_url: '',
       embed_color: '',
+      embed_colors: {},
       mention_type: '',
-      parse_mode: '',
+      parse_mode: kind === 'telegram' ? 'HTML' : '',
       priority: null,
       title: '',
       user_token: '',
@@ -264,43 +330,53 @@
     };
   }
 
-  function kindFieldsHtml(i, d) {
+  function connectionFieldsHtml(i, d) {
     if (d.kind === 'discord') {
-      return '<div class="wh-field"><label>Webhook URL</label>' +
-        '<input type="text" data-i="' + i + '" data-f="url" data-t="text" placeholder="https://discord.com/api/webhooks/..." value="' + esc(d.url) + '"></div>' +
-        '<details><summary>Optional Discord settings</summary>' +
-          '<div class="wh-field"><label>Bot Username</label>' +
-            '<input type="text" data-i="' + i + '" data-f="bot_username" data-t="text" value="' + esc(d.bot_username) + '"></div>' +
-          '<div class="wh-field"><label>Avatar URL</label>' +
-            '<input type="text" data-i="' + i + '" data-f="avatar_url" data-t="text" value="' + esc(d.avatar_url) + '"></div>' +
-          '<div class="wh-field"><label>Embed Color (#RRGGBB)</label>' +
-            '<input type="text" data-i="' + i + '" data-f="embed_color" data-t="text" placeholder="#00A4DC" value="' + esc(d.embed_color) + '"></div>' +
-          '<div class="wh-field"><label>Mention</label>' +
+      var defHex = toHexColor(d.embed_color, '#00a4dc');
+      return '<div class="wh-row"><label class="wh-l">Webhook URL</label>' +
+          '<input type="text" data-i="' + i + '" data-f="url" data-t="text" placeholder="https://discord.com/api/webhooks/..." value="' + esc(d.url) + '"></div>' +
+        '<div class="wh-grid">' +
+          '<div class="wh-row"><label class="wh-l">Bot Username</label>' +
+            '<input type="text" data-i="' + i + '" data-f="bot_username" data-t="text" placeholder="Optional (defaults to user)" value="' + esc(d.bot_username) + '"></div>' +
+          '<div class="wh-row"><label class="wh-l">Avatar URL</label>' +
+            '<input type="text" data-i="' + i + '" data-f="avatar_url" data-t="text" placeholder="Optional https://..." value="' + esc(d.avatar_url) + '"></div>' +
+          '<div class="wh-row"><label class="wh-l">Fallback Embed Color</label>' +
+            '<div class="wh-color-row">' +
+              '<input type="color" data-i="' + i + '" data-f="embed_color" data-t="colorpick" value="' + esc(defHex) + '">' +
+              '<input type="text" data-i="' + i + '" data-f="embed_color" data-t="text" placeholder="#00a4dc" value="' + esc(d.embed_color) + '">' +
+            '</div></div>' +
+          '<div class="wh-row"><label class="wh-l">Mention</label>' +
             '<select data-i="' + i + '" data-f="mention_type" data-t="text">' +
               [['', 'None'], ['Everyone', '@everyone'], ['Here', '@here']].map(function (o) {
                 return '<option value="' + o[0] + '"' + ((d.mention_type || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
               }).join('') +
             '</select></div>' +
-        '</details>';
+        '</div>';
     }
     if (d.kind === 'telegram') {
-      return '<div class="wh-field"><label>Bot Token</label>' +
-        '<input type="text" data-i="' + i + '" data-f="token" data-t="text" placeholder="123456:ABC-DEF..." value="' + esc(d.token) + '"></div>' +
-        '<div class="wh-field"><label>Chat ID</label>' +
-        '<input type="text" data-i="' + i + '" data-f="target" data-t="text" placeholder="-1001234567890" value="' + esc(d.target) + '"></div>' +
-        '<div class="wh-field"><label>Parse Mode</label>' +
-        '<select data-i="' + i + '" data-f="parse_mode" data-t="text">' +
-          [['', 'Plain text'], ['HTML', 'HTML'], ['Markdown', 'Markdown'], ['MarkdownV2', 'MarkdownV2']].map(function (o) {
-            return '<option value="' + o[0] + '"' + ((d.parse_mode || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-          }).join('') +
-        '</select></div>';
+      return '<div class="wh-grid">' +
+        '<div class="wh-row"><label class="wh-l">Bot Token</label>' +
+          '<input type="text" data-i="' + i + '" data-f="token" data-t="text" placeholder="123456:ABC-DEF..." value="' + esc(d.token) + '"></div>' +
+        '<div class="wh-row"><label class="wh-l">Chat ID</label>' +
+          '<input type="text" data-i="' + i + '" data-f="target" data-t="text" placeholder="-1001234567890" value="' + esc(d.target) + '"></div>' +
+        '<div class="wh-row"><label class="wh-l">Parse Mode</label>' +
+          '<select data-i="' + i + '" data-f="parse_mode" data-t="text">' +
+            [['', 'Plain text'], ['HTML', 'HTML'], ['Markdown', 'Markdown'], ['MarkdownV2', 'MarkdownV2']].map(function (o) {
+              return '<option value="' + o[0] + '"' + ((d.parse_mode || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+            }).join('') +
+          '</select></div>' +
+      '</div>';
     }
     var hdrs = (d.headers || []).map(function (h) { return h.key + ': ' + h.value; }).join('\n');
-    return '<div class="wh-field"><label>Webhook URL</label>' +
-      '<input type="text" data-i="' + i + '" data-f="url" data-t="text" placeholder="https://example.com/webhook" value="' + esc(d.url) + '"></div>' +
-      '<div class="wh-field"><label>Headers (one "Name: value" per line)</label>' +
-      '<textarea style="min-height:4.5em" data-i="' + i + '" data-f="headers" data-t="headers">' + esc(hdrs) + '</textarea></div>' +
-      '<div class="wh-field"><label><input type="checkbox" data-i="' + i + '" data-f="send_all_properties" data-t="bool"' + (d.send_all_properties ? ' checked' : '') + '> Send all properties as JSON (ignores template)</label></div>';
+    return '<div class="wh-row"><label class="wh-l">Webhook URL</label>' +
+        '<input type="text" data-i="' + i + '" data-f="url" data-t="text" placeholder="https://example.com/webhook" value="' + esc(d.url) + '"></div>' +
+      '<div class="wh-row"><label class="wh-l">Headers (one "Name: value" per line)</label>' +
+        '<textarea style="min-height:4.5em" data-i="' + i + '" data-f="headers" data-t="headers">' + esc(hdrs) + '</textarea></div>' +
+      '<div class="wh-row" style="display:flex;gap:1.25em;flex-wrap:wrap">' +
+        '<label><input type="checkbox" data-i="' + i + '" data-f="send_all_properties" data-t="bool"' + (d.send_all_properties ? ' checked' : '') + '> Send all properties as JSON</label>' +
+        '<label><input type="checkbox" data-i="' + i + '" data-f="trim_whitespace" data-t="bool"' + (d.trim_whitespace !== false ? ' checked' : '') + '> Trim whitespace</label>' +
+        '<label><input type="checkbox" data-i="' + i + '" data-f="skip_empty_message_body" data-t="bool"' + (d.skip_empty_message_body !== false ? ' checked' : '') + '> Skip empty body</label>' +
+      '</div>';
   }
 
   function eventChecksHtml(i, d, list) {
@@ -311,86 +387,125 @@
     }).join('') + '</div>';
   }
 
+  function perEventConfigsHtml(i, d) {
+    var selected = d.notification_types || [];
+    var tpls = d.templates || {};
+    var cols = d.embed_colors || {};
+    if (!selected.length) {
+      return '<p class="wh-desc">Select at least one notification event above to configure its color and template.</p>';
+    }
+    return selected.map(function (nt) {
+      var rawCol = cols[nt] || '';
+      var fallback = d.embed_color || DEFAULT_COLORS[nt] || '#00a4dc';
+      var pickHex = toHexColor(rawCol, toHexColor(fallback, '#00a4dc'));
+      var tplVal = tpls[nt] || '';
+
+      var colorHtml = (d.kind === 'discord')
+        ? '<div class="wh-color-row">' +
+            '<span class="wh-desc" style="margin:0">Color:</span>' +
+            '<input type="color" data-i="' + i + '" data-ev="' + esc(nt) + '" data-t="evcolorpick" value="' + esc(pickHex) + '">' +
+            '<input type="text" data-i="' + i + '" data-ev="' + esc(nt) + '" data-t="evcolortext" placeholder="' + esc(pickHex) + '" value="' + esc(rawCol) + '">' +
+            (rawCol ? '<button type="button" class="raised emby-button wh-sm" data-act="clear-ev-color" data-i="' + i + '" data-ev="' + esc(nt) + '">Reset</button>' : '') +
+          '</div>'
+        : '';
+
+      var presetLabel = (d.kind === 'discord' && nt === 'PlaybackStop') ? 'Load Stopped Preset'
+        : (d.kind === 'discord' ? 'Load Embed Preset' : 'Load Preset');
+
+      return '<div class="wh-ev-box">' +
+        '<div class="wh-ev-head">' +
+          '<span class="wh-ev-name">' + esc(eventLabel(nt)) + ' <span class="wh-desc">(' + esc(nt) + ')</span></span>' +
+          '<div class="wh-actions">' +
+            colorHtml +
+            '<button type="button" class="raised emby-button wh-sm" data-act="preset-ev" data-i="' + i + '" data-ev="' + esc(nt) + '">' + presetLabel + '</button>' +
+            (tplVal.trim() ? '<button type="button" class="raised emby-button wh-sm" data-act="clear-ev-tpl" data-i="' + i + '" data-ev="' + esc(nt) + '">Use Default</button>' : '') +
+            '<button type="button" class="raised emby-button wh-sm" data-act="test" data-i="' + i + '" data-ev="' + esc(nt) + '">Test ' + esc(nt) + '</button>' +
+          '</div>' +
+        '</div>' +
+        '<textarea data-i="' + i + '" data-ev="' + esc(nt) + '" data-t="tplmap" placeholder="Leave blank to use the Default Template below (or built-in default).">' + esc(tplVal) + '</textarea>' +
+      '</div>';
+    }).join('');
+  }
+
   function render() {
     page.querySelector('#wh-server-name').value = cfg.server_name || '';
     page.querySelector('#wh-server-url').value = cfg.server_url || '';
 
     var html = cfg.destinations.map(function (d, i) {
       d.templates = d.templates || {};
+      d.embed_colors = d.embed_colors || {};
+      var isCollapsed = !!collapsed[i];
       var kindsList = KINDS.slice();
       if (d.kind && !kindsList.some(function (k) { return k[0] === d.kind; })) {
         kindsList.push([d.kind, d.kind]);
       }
-
-      var tplChoices = [['__default__', 'Default (all events)']];
-      (d.notification_types || []).forEach(function (nt) {
-        var suffix = (d.templates[nt] && d.templates[nt].trim()) ? ' *' : '';
-        tplChoices.push([nt, nt + suffix]);
-      });
-      var curKey = activeTplKey[i] || '__default__';
-      if (curKey !== '__default__' && (d.notification_types || []).indexOf(curKey) < 0) {
-        curKey = '__default__';
-        activeTplKey[i] = curKey;
-      }
-      var curTpl = (curKey === '__default__') ? (d.template || '') : (d.templates[curKey] || '');
       var moreCount = MORE_EVENTS.filter(function (p) { return (d.notification_types || []).indexOf(p[0]) >= 0; }).length;
-      var msg = testMsg[i];
+      var st = statusMsg[i];
 
       return '<div class="wh-card">' +
-        '<div class="wh-card-head">' +
-          '<h3 class="wh-card-title" data-role="title-' + i + '">' + esc(d.name || ('Destination ' + (i + 1))) + '</h3>' +
+        '<div class="wh-head">' +
+          '<div class="wh-head-left" data-act="toggle" data-i="' + i + '">' +
+            '<span>' + (isCollapsed ? '\u25b8' : '\u25be') + '</span>' +
+            '<h3 class="wh-title" data-role="title-' + i + '">' + esc(d.name || ('Destination ' + (i + 1))) + '</h3>' +
+            '<span class="wh-desc" style="margin:0">(' + esc(d.kind) + (d.enabled ? '' : ', disabled') + ')</span>' +
+          '</div>' +
           '<div class="wh-actions">' +
-            '<button type="button" class="raised emby-button" data-act="test" data-i="' + i + '">Test</button>' +
-            '<button type="button" class="raised emby-button" data-act="del" data-i="' + i + '">Remove</button>' +
+            '<button type="button" class="raised emby-button wh-sm" data-act="test" data-i="' + i + '">Test</button>' +
+            '<button type="button" class="raised emby-button wh-sm" data-act="dup" data-i="' + i + '">Duplicate</button>' +
+            '<button type="button" class="raised emby-button wh-sm" data-act="del" data-i="' + i + '">Delete</button>' +
           '</div>' +
         '</div>' +
-        '<div class="wh-field"><label><input type="checkbox" data-i="' + i + '" data-f="enabled" data-t="bool"' + (d.enabled ? ' checked' : '') + '> Enabled</label></div>' +
-        '<div class="wh-field"><label>Name</label><input type="text" data-i="' + i + '" data-f="name" data-t="name" value="' + esc(d.name) + '"></div>' +
-        '<div class="wh-field"><label>Type</label><select data-i="' + i + '" data-f="kind" data-t="kind">' +
-          kindsList.map(function (k) {
-            return '<option value="' + esc(k[0]) + '"' + (d.kind === k[0] ? ' selected' : '') + '>' + esc(k[1]) + '</option>';
-          }).join('') +
-        '</select></div>' +
-        kindFieldsHtml(i, d) +
-        '<div class="wh-field"><label>Events</label>' +
-          eventChecksHtml(i, d, COMMON_EVENTS) +
-          '<details' + (moreCount ? ' open' : '') + '><summary>More events</summary>' + eventChecksHtml(i, d, MORE_EVENTS) + '</details>' +
-        '</div>' +
-        '<div class="wh-field">' +
-          '<div class="wh-tpl-head">' +
-            '<label style="margin:0;font-weight:500">Message Template</label>' +
-            '<div class="wh-tpl-controls">' +
-              '<select data-i="' + i + '" data-t="tplkey">' +
-                tplChoices.map(function (c) {
-                  return '<option value="' + esc(c[0]) + '"' + (curKey === c[0] ? ' selected' : '') + '>' + esc(c[1]) + '</option>';
-                }).join('') +
-              '</select>' +
-              '<button type="button" class="raised emby-button" data-act="preset" data-i="' + i + '">Load Preset</button>' +
-            '</div>' +
+        (st ? '<div class="wh-status ' + (st.ok ? 'ok' : 'err') + '">' + esc(st.text) + '</div>' : '') +
+        (isCollapsed ? '' : (
+          '<div class="wh-row"><label><input type="checkbox" data-i="' + i + '" data-f="enabled" data-t="bool"' + (d.enabled ? ' checked' : '') + '> Enabled</label></div>' +
+          '<div class="wh-grid">' +
+            '<div class="wh-row"><label class="wh-l">Name</label><input type="text" data-i="' + i + '" data-f="name" data-t="name" value="' + esc(d.name) + '"></div>' +
+            '<div class="wh-row"><label class="wh-l">Type</label><select data-i="' + i + '" data-f="kind" data-t="kind">' +
+              kindsList.map(function (k) {
+                return '<option value="' + esc(k[0]) + '"' + (d.kind === k[0] ? ' selected' : '') + '>' + esc(k[1]) + '</option>';
+              }).join('') +
+            '</select></div>' +
           '</div>' +
-          '<textarea data-i="' + i + '" data-t="tplval" placeholder="Leave empty for built-in default message">' + esc(curTpl) + '</textarea>' +
-          '<div class="wh-desc">Handlebars template. Leave blank to use the built-in default. Use the dropdown to override a specific event (marked with *).</div>' +
-          '<details><summary>Available variables</summary>' +
-            '<div class="wh-desc">Username, NotificationUsername, UserId, Name, ItemType, ItemId, Year, Overview, SeriesName, SeasonNumber00, EpisodeNumber00, PlaybackPosition, RunTime, PlayedToCompletion, DeviceName, ClientName, ServerName, ServerUrl, ServerId, AvatarUrl, MentionType, Timestamp, NotificationType, Verb.<br>' +
-            'Helpers: {{#if_equals ItemType \'Episode\'}}...{{else}}...{{/if_equals}}, {{#if_exist Overview}}...{{/if_exist}}, {{json_encode Overview}}, {{url_encode Name}}.</div>' +
+          connectionFieldsHtml(i, d) +
+          '<div class="wh-row">' +
+            '<div class="wh-bar"><label class="wh-l" style="margin:0">Notification Events</label>' +
+              '<span class="wh-actions"><button type="button" class="raised emby-button wh-sm" data-act="ev-playback" data-i="' + i + '">Start + Stop</button>' +
+              '<button type="button" class="raised emby-button wh-sm" data-act="ev-clear" data-i="' + i + '">Clear</button></span></div>' +
+            eventChecksHtml(i, d, COMMON_EVENTS) +
+            '<details' + (moreCount ? ' open' : '') + '><summary>More events' + (moreCount ? ' (' + moreCount + ' selected)' : '') + '</summary>' + eventChecksHtml(i, d, MORE_EVENTS) + '</details>' +
+          '</div>' +
+          '<div class="wh-row">' +
+            '<label class="wh-l">Per-Event Colors &amp; Templates</label>' +
+            '<div class="wh-desc" style="margin-bottom:.4em">Customize the embed color and message template for each selected event below, or leave a template blank to use the Default Template.</div>' +
+            perEventConfigsHtml(i, d) +
+          '</div>' +
+          '<div class="wh-row">' +
+            '<div class="wh-bar"><label class="wh-l" style="margin:0">Default Template (fallback for any event without a custom template)</label>' +
+              '<button type="button" class="raised emby-button wh-sm" data-act="preset-def" data-i="' + i + '">Load Preset</button></div>' +
+            '<textarea data-i="' + i + '" data-f="template" data-t="text" placeholder="Leave blank for built-in default message">' + esc(d.template) + '</textarea>' +
+          '</div>' +
+          '<details><summary>Available Handlebars variables &amp; helpers</summary>' +
+            '<div class="wh-desc">Variables: {{Username}}, {{NotificationUsername}}, {{UserId}}, {{Name}}, {{ItemType}}, {{ItemId}}, {{Year}}, {{Overview}}, {{SeriesName}}, {{SeasonNumber00}}, {{EpisodeNumber00}}, {{PlaybackPosition}}, {{RunTime}}, {{PlayedToCompletion}}, {{DeviceName}}, {{ClientName}}, {{ServerName}}, {{ServerUrl}}, {{ServerId}}, {{AvatarUrl}}, {{MentionType}}, {{EmbedColor}}, {{EmbedColorHex}}, {{Timestamp}}, {{NotificationType}}, {{Verb}}.<br>' +
+            'Helpers: {{#if_equals ItemType \'Episode\'}}...{{else}}...{{/if_equals}}, {{#if_equals PlayedToCompletion true}}...{{/if_equals}}, {{#if_exist Overview}}...{{/if_exist}}, {{json_encode Overview}}, {{url_encode Name}}.</div>' +
           '</details>' +
-        '</div>' +
-        '<details><summary>Filters &amp; Throttle</summary>' +
-          '<div class="wh-field"><label>Item Types (none checked = all)</label>' +
-            '<div class="wh-checks">' + ITEM_TYPES.map(function (t) {
-              return '<label><input type="checkbox" data-i="' + i + '" data-f="item_types" data-t="set" data-v="' + t + '"' +
-                ((d.item_types || []).indexOf(t) >= 0 ? ' checked' : '') + '> ' + t + '</label>';
-            }).join('') + '</div></div>' +
-          '<div class="wh-field"><label>Only for Users (comma-separated)</label>' +
-            '<input type="text" data-i="' + i + '" data-f="user_filter" data-t="list" value="' + esc((d.user_filter || []).join(', ')) + '"></div>' +
-          '<div class="wh-field"><label>Throttle (seconds)</label>' +
-            '<input type="number" min="0" data-i="' + i + '" data-f="throttle_seconds" data-t="num0" value="' + (d.throttle_seconds || 0) + '"></div>' +
-        '</details>' +
-        (msg ? '<div class="wh-msg ' + (msg.ok ? 'ok' : 'err') + '">' + esc(msg.text) + '</div>' : '') +
+          '<details><summary>Filters &amp; Throttle</summary>' +
+            '<div class="wh-row"><label class="wh-l">Item Types (none checked = all)</label>' +
+              '<div class="wh-checks">' + ITEM_TYPES.map(function (t) {
+                return '<label><input type="checkbox" data-i="' + i + '" data-f="item_types" data-t="set" data-v="' + t + '"' +
+                  ((d.item_types || []).indexOf(t) >= 0 ? ' checked' : '') + '> ' + t + '</label>';
+              }).join('') + '</div></div>' +
+            '<div class="wh-grid">' +
+              '<div class="wh-row"><label class="wh-l">Only for Users (comma-separated names or IDs)</label>' +
+                '<input type="text" data-i="' + i + '" data-f="user_filter" data-t="list" value="' + esc((d.user_filter || []).join(', ')) + '"></div>' +
+              '<div class="wh-row"><label class="wh-l">Throttle (seconds; 0 = off)</label>' +
+                '<input type="number" min="0" data-i="' + i + '" data-f="throttle_seconds" data-t="num0" value="' + (d.throttle_seconds || 0) + '"></div>' +
+            '</div>' +
+          '</details>'
+        )) +
         '</div>';
     }).join('');
 
-    page.querySelector('#wh-list').innerHTML = html || '<p class="wh-desc">No destinations configured. Click Add Destination below.</p>';
+    page.querySelector('#wh-list').innerHTML = html || '<p class="wh-desc">No destinations configured yet. Click Add Discord, Add Telegram, or Add Generic HTTP below.</p>';
   }
 
   function syncField(el) {
@@ -402,18 +517,34 @@
     var d = cfg.destinations[i];
     if (!d) { return; }
 
-    if (t === 'tplkey') { activeTplKey[i] = el.value; render(); return; }
-    if (t === 'tplval') {
-      var key = activeTplKey[i] || '__default__';
-      if (key === '__default__') { d.template = el.value; }
-      else {
-        d.templates = d.templates || {};
-        if (el.value.trim()) { d.templates[key] = el.value; }
-        else { delete d.templates[key]; }
+    if (t === 'evcolorpick' || t === 'evcolortext') {
+      var ev = el.getAttribute('data-ev');
+      d.embed_colors = d.embed_colors || {};
+      if (el.value.trim()) { d.embed_colors[ev] = el.value.trim(); }
+      else { delete d.embed_colors[ev]; }
+      if (t === 'evcolorpick') {
+        var txt = page.querySelector('input[data-t="evcolortext"][data-i="' + i + '"][data-ev="' + ev + '"]');
+        if (txt) { txt.value = el.value; }
+      } else {
+        var pck = page.querySelector('input[data-t="evcolorpick"][data-i="' + i + '"][data-ev="' + ev + '"]');
+        if (pck && el.value.trim()) { pck.value = toHexColor(el.value, pck.value); }
       }
       return;
     }
-    if (t === 'bool') { d[f] = el.checked; }
+    if (t === 'colorpick') {
+      d[f] = el.value;
+      var pair = page.querySelector('input[type="text"][data-i="' + i + '"][data-f="embed_color"]');
+      if (pair) { pair.value = el.value; }
+      return;
+    }
+    if (t === 'tplmap') {
+      var tev = el.getAttribute('data-ev');
+      d.templates = d.templates || {};
+      if (el.value.trim()) { d.templates[tev] = el.value; }
+      else { delete d.templates[tev]; }
+      return;
+    }
+    if (t === 'bool') { d[f] = el.checked; if (f === 'enabled') { render(); } }
     else if (t === 'num0') { d[f] = Math.max(0, parseInt(el.value || '0', 10) || 0); }
     else if (t === 'list') { d[f] = el.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
     else if (t === 'headers') {
@@ -428,6 +559,7 @@
       if (f === 'notification_types') { render(); }
     } else if (t === 'kind') {
       d[f] = el.value;
+      if (d[f] === 'telegram' && !d.parse_mode) { d.parse_mode = 'HTML'; }
       render();
     } else if (t === 'name') {
       d[f] = el.value;
@@ -435,31 +567,22 @@
       if (titleEl) { titleEl.textContent = el.value || ('Destination ' + (i + 1)); }
     } else {
       d[f] = el.value;
+      if (f === 'embed_color') {
+        var cp = page.querySelector('input[type="color"][data-i="' + i + '"][data-f="embed_color"]');
+        if (cp && el.value.trim()) { cp.value = toHexColor(el.value, cp.value); }
+      }
     }
   }
 
-  function loadPreset(i) {
-    var d = cfg.destinations[i];
-    if (!d) { return; }
-    var key = activeTplKey[i] || '__default__';
-    var val = '';
-    if (d.kind === 'discord') {
-      val = (key === 'PlaybackStop') ? DISCORD_STOP_PRESET : DISCORD_START_PRESET;
-    } else if (d.kind === 'telegram') {
-      val = TELEGRAM_PRESET;
-      if (!d.parse_mode) { d.parse_mode = 'HTML'; }
-    } else {
-      val = GENERIC_PRESET;
-    }
-    if (key === '__default__') { d.template = val; }
-    else { d.templates = d.templates || {}; d.templates[key] = val; }
-    render();
+  function presetFor(kind, ev) {
+    if (kind === 'discord') { return ev === 'PlaybackStop' ? DISCORD_STOP_PRESET : DISCORD_START_PRESET; }
+    if (kind === 'telegram') { return TELEGRAM_PRESET; }
+    return GENERIC_PRESET;
   }
 
-  function testDest(i) {
-    var key = activeTplKey[i] || '__default__';
-    var ev = (key !== '__default__') ? key : ((cfg.destinations[i].notification_types || [])[0] || 'PlaybackStart');
-    testMsg[i] = { ok: true, text: 'Sending test (' + ev + ')...' };
+  function testDest(i, ev) {
+    ev = ev || ((cfg.destinations[i].notification_types || [])[0] || 'PlaybackStart');
+    statusMsg[i] = { ok: true, text: 'Sending test (' + ev + ')...' };
     render();
     ApiClient.fetch({
       url: ApiClient.getUrl('Plugins/' + PLUGIN_ID + '/web/test?event=' + encodeURIComponent(ev)),
@@ -468,12 +591,12 @@
       contentType: 'application/json',
       dataType: 'json'
     }).then(function (r) {
-      testMsg[i] = (r && r.ok)
+      statusMsg[i] = (r && r.ok)
         ? { ok: true, text: 'Test sent (' + (r.event || ev) + ').' }
         : { ok: false, text: 'Test failed: ' + ((r && r.error) || 'unknown error') };
       render();
     }).catch(function () {
-      testMsg[i] = { ok: false, text: 'Test request failed. Ensure the plugin is enabled.' };
+      statusMsg[i] = { ok: false, text: 'Test request failed. Ensure the plugin is enabled.' };
       render();
     });
   }
@@ -495,6 +618,8 @@
     Dashboard.showLoadingMsg();
     ApiClient.updatePluginConfiguration(PLUGIN_ID, cfg).then(function (r) {
       return syncState(cfg).then(function () {
+        var m = page.querySelector('#wh-save-msg');
+        if (m) { m.textContent = 'Saved at ' + new Date().toLocaleTimeString(); }
         Dashboard.processPluginConfigurationUpdateResult(r);
       });
     });
@@ -503,7 +628,7 @@
   page.addEventListener('input', function (e) {
     var t = e.target.getAttribute && e.target.getAttribute('data-t');
     if (e.target.id === 'wh-server-name' || e.target.id === 'wh-server-url' ||
-        (t && t !== 'kind' && t !== 'set' && t !== 'bool' && t !== 'tplkey')) {
+        (t && t !== 'kind' && t !== 'set' && t !== 'bool')) {
       syncField(e.target);
     }
   });
@@ -512,12 +637,50 @@
     var btn = e.target.closest ? e.target.closest('[data-act]') : e.target;
     var act = btn && btn.getAttribute && btn.getAttribute('data-act');
     if (!act) { return; }
-    var i = +btn.getAttribute('data-i');
-    if (act === 'del') { cfg.destinations.splice(i, 1); delete activeTplKey[i]; delete testMsg[i]; render(); }
-    if (act === 'test') { testDest(i); }
-    if (act === 'preset') { loadPreset(i); }
+    var i = +btn.getAttribute('data-i'), d = cfg.destinations[i];
+    if (act === 'toggle') { collapsed[i] = !collapsed[i]; render(); }
+    else if (act === 'del') { cfg.destinations.splice(i, 1); delete statusMsg[i]; render(); }
+    else if (act === 'dup') {
+      var copy = JSON.parse(JSON.stringify(d));
+      copy.name = (copy.name || 'Destination') + ' (Copy)';
+      cfg.destinations.splice(i + 1, 0, copy);
+      render();
+    } else if (act === 'test') { testDest(i, btn.getAttribute('data-ev')); }
+    else if (act === 'preset-def') {
+      d.template = presetFor(d.kind, 'PlaybackStart');
+      if (d.kind === 'telegram' && !d.parse_mode) { d.parse_mode = 'HTML'; }
+      render();
+    } else if (act === 'preset-ev') {
+      var pev = btn.getAttribute('data-ev');
+      d.templates = d.templates || {};
+      d.templates[pev] = presetFor(d.kind, pev);
+      if (d.kind === 'telegram' && !d.parse_mode) { d.parse_mode = 'HTML'; }
+      render();
+    } else if (act === 'clear-ev-tpl') {
+      var cev = btn.getAttribute('data-ev');
+      if (d.templates) { delete d.templates[cev]; }
+      render();
+    } else if (act === 'clear-ev-color') {
+      var ccev = btn.getAttribute('data-ev');
+      if (d.embed_colors) { delete d.embed_colors[ccev]; }
+      render();
+    } else if (act === 'ev-playback') {
+      d.notification_types = ['PlaybackStart', 'PlaybackStop'];
+      render();
+    } else if (act === 'ev-clear') {
+      d.notification_types = [];
+      render();
+    }
   });
-  page.querySelector('#wh-add').addEventListener('click', function () { cfg.destinations.push(newDest()); render(); });
+
+  function add(kind) {
+    cfg.destinations.push(newDest(kind));
+    render();
+  }
+
+  page.querySelector('#wh-add-discord').addEventListener('click', function () { add('discord'); });
+  page.querySelector('#wh-add-telegram').addEventListener('click', function () { add('telegram'); });
+  page.querySelector('#wh-add-generic').addEventListener('click', function () { add('generic'); });
   page.querySelector('#wh-save').addEventListener('click', save);
 
   page.addEventListener('pageshow', function () {

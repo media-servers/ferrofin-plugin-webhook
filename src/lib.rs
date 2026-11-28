@@ -133,6 +133,8 @@ struct Destination {
     bot_username: String,
     avatar_url: String,
     embed_color: String,
+    /// Optional per-notification-type embed color overrides (e.g. PlaybackStart -> "#33cc33").
+    embed_colors: HashMap<String, String>,
     mention_type: String,
     // Telegram
     parse_mode: String,
@@ -170,6 +172,7 @@ impl Default for Destination {
             bot_username: String::new(),
             avatar_url: String::new(),
             embed_color: String::new(),
+            embed_colors: HashMap::new(),
             mention_type: String::new(),
             parse_mode: String::new(),
             priority: None,
@@ -542,16 +545,27 @@ fn pick_template<'a>(d: &'a Destination, nt: &str) -> &'a str {
     default_template(nt)
 }
 
+fn resolve_event_color(d: &Destination, nt: &str, base: &Vars) -> u32 {
+    if let Some((_, c)) = d
+        .embed_colors
+        .iter()
+        .find(|(k, v)| k.eq_ignore_ascii_case(nt) && !v.trim().is_empty())
+    {
+        return parse_color(c);
+    }
+    if !d.embed_color.trim().is_empty() {
+        return parse_color(&d.embed_color);
+    }
+    default_event_color(nt, base)
+}
+
 fn with_dest_vars(d: &Destination, nt: &str, base: &Vars) -> Vars {
     let mut vars = base.clone();
     vars.insert("MentionType".into(), mention_text(&d.mention_type));
     vars.insert("AvatarUrl".into(), d.avatar_url.trim().to_string());
-    let color = if d.embed_color.trim().is_empty() {
-        default_event_color(nt, base)
-    } else {
-        parse_color(&d.embed_color)
-    };
+    let color = resolve_event_color(d, nt, base);
     vars.insert("EmbedColor".into(), color.to_string());
+    vars.insert("EmbedColorHex".into(), format!("#{color:06X}"));
     if !d.bot_username.trim().is_empty() {
         vars.insert("BotUsername".into(), d.bot_username.trim().to_string());
         vars.insert("NotificationUsername".into(), d.bot_username.trim().to_string());
@@ -568,7 +582,7 @@ fn is_http_url(v: &Value) -> bool {
         .unwrap_or(false)
 }
 
-fn clean_discord_payload(d: &Destination, body: &mut Value) {
+fn clean_discord_payload(d: &Destination, nt: &str, base_vars: &Vars, body: &mut Value) {
     let Some(obj) = body.as_object_mut() else { return };
 
     if obj.get("content").and_then(Value::as_str).is_some_and(|s| s.trim().is_empty()) {
@@ -598,15 +612,18 @@ fn clean_discord_payload(d: &Destination, body: &mut Value) {
         }
     }
 
+    let fallback_color = resolve_event_color(d, nt, base_vars);
     if let Some(embeds) = obj.get_mut("embeds").and_then(Value::as_array_mut) {
         for embed in embeds.iter_mut() {
             let Some(e) = embed.as_object_mut() else { continue };
             if let Some(c_str) = e.get("color").and_then(Value::as_str).map(|s| s.to_string()) {
                 if c_str.trim().is_empty() {
-                    e.remove("color");
+                    e.insert("color".into(), json!(fallback_color));
                 } else {
                     e.insert("color".into(), json!(parse_color(&c_str)));
                 }
+            } else if !e.contains_key("color") {
+                e.insert("color".into(), json!(fallback_color));
             }
             if let Some(desc) = e.get("description").and_then(Value::as_str) {
                 if desc.chars().count() > 4096 {
@@ -714,17 +731,13 @@ fn build_request(d: &Destination, nt: &str, base_vars: &Vars) -> Result<Option<O
                 }
                 parsed
             } else {
-                let color = if d.embed_color.trim().is_empty() {
-                    default_event_color(nt, &vars)
-                } else {
-                    parse_color(&d.embed_color)
-                };
+                let color = resolve_event_color(d, nt, &vars);
                 json!({ "embeds": [{
                     "description": truncate(&text, 4096),
                     "color": color,
                 }]})
             };
-            clean_discord_payload(d, &mut body);
+            clean_discord_payload(d, nt, &vars, &mut body);
             Ok(Some(json_out(d.url.clone(), vec![], body)))
         }
         "slack" => {
@@ -1359,5 +1372,31 @@ mod tests {
             body["embeds"][0]["description"],
             "Vinay stopped playing Severance - Pilot on Chrome"
         );
+    }
+
+    #[test]
+    fn discord_per_notification_type_colors() {
+        let mut d = Destination {
+            kind: "discord".into(),
+            url: "https://discord.com/api/webhooks/1/2".into(),
+            embed_color: "#112233".into(),
+            template: r#"{"embeds":[{"description":"{{Name}}","color":"{{EmbedColor}}"}]}"#.into(),
+            ..Default::default()
+        };
+        d.embed_colors.insert("PlaybackStart".into(), "#00FF00".into());
+        d.embed_colors.insert("PlaybackStop".into(), "#FF0000".into());
+
+        let vars = sample_vars(&[("Name", "Test")]);
+        let start = build_request(&d, "PlaybackStart", &vars).unwrap().unwrap();
+        let stop = build_request(&d, "PlaybackStop", &vars).unwrap().unwrap();
+        let added = build_request(&d, "ItemAdded", &vars).unwrap().unwrap();
+
+        let js_start: Value = serde_json::from_slice(&start.body).unwrap();
+        let js_stop: Value = serde_json::from_slice(&stop.body).unwrap();
+        let js_added: Value = serde_json::from_slice(&added.body).unwrap();
+
+        assert_eq!(js_start["embeds"][0]["color"], 0x00FF00);
+        assert_eq!(js_stop["embeds"][0]["color"], 0xFF0000);
+        assert_eq!(js_added["embeds"][0]["color"], 0x112233);
     }
 }
