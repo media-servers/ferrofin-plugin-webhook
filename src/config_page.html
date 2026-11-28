@@ -1109,16 +1109,28 @@
     });
   }
 
+  function syncState(configObj) {
+    return ApiClient.fetch({
+      url: ApiClient.getUrl('Plugins/' + PLUGIN_ID + '/web/sync'),
+      type: 'POST',
+      data: JSON.stringify(configObj),
+      contentType: 'application/json',
+      dataType: 'json'
+    }).catch(function () { /* ignore if plugin disabled or older build */ });
+  }
+
   function save() {
     cfg.server_name = page.querySelector('#wh-server-name').value;
     cfg.server_url = page.querySelector('#wh-server-url').value.trim().replace(/\/+$/, '');
     page.querySelector('#wh-server-url').value = cfg.server_url;
     Dashboard.showLoadingMsg();
     ApiClient.updatePluginConfiguration(PLUGIN_ID, cfg).then(function (r) {
-      setDirty(false);
-      var stEl = page.querySelector('#wh-save-status');
-      if (stEl) { stEl.textContent = 'Saved at ' + new Date().toLocaleTimeString(); }
-      Dashboard.processPluginConfigurationUpdateResult(r);
+      return syncState(cfg).then(function () {
+        setDirty(false);
+        var stEl = page.querySelector('#wh-save-status');
+        if (stEl) { stEl.textContent = 'Saved at ' + new Date().toLocaleTimeString(); }
+        Dashboard.processPluginConfigurationUpdateResult(r);
+      });
     });
   }
 
@@ -1214,6 +1226,9 @@
       cfg.destinations.forEach(function (_, idx) {
         if (ui.open[idx] === undefined) { ui.open[idx] = (cfg.destinations.length <= 2); }
       });
+      if (cfg.destinations.length || cfg.server_name || cfg.server_url) {
+        syncState(cfg);
+      }
       setDirty(false);
       render();
       Dashboard.hideLoadingMsg();

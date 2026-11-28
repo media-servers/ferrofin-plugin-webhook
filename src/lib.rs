@@ -35,21 +35,46 @@ const MAX_LIBRARY_ITEMS_PER_EVENT: usize = 25;
 
 // ------------------------------------------------------- host wrappers
 
+#[cfg(target_arch = "wasm32")]
 fn log(level: LogLevel, msg: &str) {
     host::log(level, msg);
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn log(_level: LogLevel, _msg: &str) {}
+
+#[cfg(target_arch = "wasm32")]
 fn fetch(req: HttpRequest) -> Result<HttpResponse, String> {
     host::http_fetch(&req)
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn fetch(_req: HttpRequest) -> Result<HttpResponse, String> {
+    Err("http_fetch unavailable outside wasm32".into())
+}
+
+#[cfg(target_arch = "wasm32")]
 fn query(q: ItemQuery) -> Result<Vec<ItemSummary>, String> {
     host::query_items(&q)
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn query(_q: ItemQuery) -> Result<Vec<ItemSummary>, String> {
+    Err("query_items unavailable outside wasm32".into())
+}
+
+#[cfg(target_arch = "wasm32")]
 fn state_get(key: &str) -> Option<Vec<u8>> {
     host::get_state(key)
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn state_get(_key: &str) -> Option<Vec<u8>> {
+    None
+}
+
+#[cfg(target_arch = "wasm32")]
 fn state_set(key: &str, val: Option<&[u8]>) {
     let _ = host::set_state(key, val);
 }
+#[cfg(not(target_arch = "wasm32"))]
+fn state_set(_key: &str, _val: Option<&[u8]>) {}
 
 fn now_secs() -> i64 {
     std::time::SystemTime::now()
@@ -158,14 +183,24 @@ impl Default for Destination {
     }
 }
 
+const CONFIG_STATE_KEY: &str = "config_json";
+
 fn load_config() -> Config {
-    match serde_json::from_str::<Config>(&host::get_config()) {
-        Ok(c) => c,
-        Err(e) => {
-            log(LogLevel::Warn, &format!("webhook: config is not valid JSON for this plugin: {e}"));
-            Config::default()
+    let raw = host::get_config();
+    if let Ok(c) = serde_json::from_str::<Config>(&raw) {
+        if !c.destinations.is_empty() || !c.server_name.is_empty() || !c.server_url.is_empty() {
+            state_set(CONFIG_STATE_KEY, Some(raw.as_bytes()));
+            return c;
+        }
+    } else if !raw.trim().is_empty() && raw.trim() != "{}" {
+        log(LogLevel::Warn, "webhook: config from host is not valid JSON");
+    }
+    if let Some(bytes) = state_get(CONFIG_STATE_KEY) {
+        if let Ok(c) = serde_json::from_slice::<Config>(&bytes) {
+            return c;
         }
     }
+    Config::default()
 }
 
 // ------------------------------------------------- event -> variables
@@ -308,6 +343,7 @@ fn enrich(v: &mut Vars, item_id: &str, user_id: Option<&str>) {
     }
     if let Some(p) = it.played {
         set_default(v, "Played", p.to_string());
+        set_default(v, "PlayedToCompletion", p.to_string());
     }
     if let Some(f) = it.is_favorite {
         set_default(v, "Favorite", f.to_string());
@@ -875,7 +911,7 @@ fn dispatch(event_name: &str, event_json: &str) {
             }
             let label = if d.name.is_empty() { format!("#{idx} ({})", d.kind) } else { d.name.clone() };
             match deliver(d, &n.nt, &vars) {
-                Ok(true) => log(LogLevel::Debug, &format!("webhook: sent {} to {label}", n.nt)),
+                Ok(true) => log(LogLevel::Info, &format!("webhook: sent {} to {label}", n.nt)),
                 Ok(false) => log(LogLevel::Debug, &format!("webhook: empty message for {label}, skipped")),
                 Err(e) => log(LogLevel::Warn, &format!("webhook: {label} failed: {e}")),
             }
@@ -902,6 +938,25 @@ fn query_param<'a>(query: &'a str, key: &str) -> Option<&'a str> {
             None
         }
     })
+}
+
+/// POST /Plugins/{id}/web/sync  (admin only). Persists the active config into plugin state
+/// so `on-event` always has the latest settings even if the host didn't refresh `get_config`.
+fn handle_sync(req: &PluginRequest) -> PluginResponse {
+    if !req.is_admin {
+        return json_response(403, json!({ "ok": false, "error": "administrator required" }));
+    }
+    let body_bytes = req.body.as_deref().unwrap_or(&[]);
+    let candidate = if !body_bytes.is_empty() {
+        std::str::from_utf8(body_bytes).unwrap_or("").to_string()
+    } else {
+        host::get_config()
+    };
+    if let Err(e) = serde_json::from_str::<Config>(&candidate) {
+        return json_response(400, json!({ "ok": false, "error": format!("bad config JSON: {e}") }));
+    }
+    state_set(CONFIG_STATE_KEY, Some(candidate.as_bytes()));
+    json_response(200, json!({ "ok": true }))
 }
 
 /// POST /Plugins/{id}/web/test?event=PlaybackStart  (admin only). Body = a destination as JSON (unsaved is fine).
@@ -1031,6 +1086,7 @@ impl Guest for Component {
         let path = request.path.trim_end_matches('/');
         match (request.method.to_ascii_uppercase().as_str(), path) {
             ("POST", "/test") => handle_test(&request),
+            ("POST", "/sync") => handle_sync(&request),
             _ => json_response(404, json!({ "error": "not found" })),
         }
     }
@@ -1250,5 +1306,58 @@ mod tests {
         let body: Value = serde_json::from_slice(&out.body).unwrap();
         assert_eq!(body["event"], "PlaybackStart");
         assert_eq!(body["title"], "Movie \"X\"");
+    }
+
+    #[test]
+    fn ferrofin_real_playback_payload_normalizes_and_renders() {
+        let start_raw = json!({
+            "SessionId": "sess-1",
+            "UserId": "u-1",
+            "UserName": "Vinay",
+            "DeviceName": "Chrome",
+            "ClientName": "Jellyfin Web",
+            "ItemId": "",
+            "PositionTicks": 600_000_000i64,
+            "MediaInfo": {
+                "Name": "Pilot",
+                "SeriesName": "Severance",
+                "Artists": [],
+                "MediaType": "Video",
+                "ExtraType": null
+            },
+            "Item": {
+                "Id": "item-1",
+                "ExtraType": null
+            }
+        });
+        let expanded = expand("PlaybackStopped", start_raw);
+        assert_eq!(expanded.len(), 1);
+        assert_eq!(expanded[0].nt, "PlaybackStop");
+
+        let cfg = Config {
+            server_name: "Home".into(),
+            server_url: "https://media.example.com/".into(),
+            destinations: vec![Destination {
+                enabled: true,
+                kind: "discord".into(),
+                url: "https://discord.com/api/webhooks/1/2".into(),
+                notification_types: vec!["PlaybackStart".into(), "PlaybackStop".into()],
+                ..Default::default()
+            }],
+        };
+
+        let vars = build_vars(&cfg, &expanded[0].nt, "PlaybackStopped", &expanded[0].payload);
+        assert_eq!(vars.get("Username").map(String::as_str), Some("Vinay"));
+        assert_eq!(vars.get("Name").map(String::as_str), Some("Pilot"));
+        assert_eq!(vars.get("SeriesName").map(String::as_str), Some("Severance"));
+        assert_eq!(vars.get("PlaybackPosition").map(String::as_str), Some("00:01:00"));
+        assert!(passes_filters(&cfg.destinations[0], &expanded[0].nt, &vars));
+
+        let out = build_request(&cfg.destinations[0], &expanded[0].nt, &vars).unwrap().unwrap();
+        let body: Value = serde_json::from_slice(&out.body).unwrap();
+        assert_eq!(
+            body["embeds"][0]["description"],
+            "Vinay stopped playing Severance - Pilot on Chrome"
+        );
     }
 }
