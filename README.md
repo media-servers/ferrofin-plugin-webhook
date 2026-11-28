@@ -1,200 +1,121 @@
-# Ferrofin plugin template
+# Ferrofin Webhook
 
-A ready-to-build skeleton for a **Ferrofin** WASM plugin. Clone it, write your
-plugin's logic in `src/lib.rs`, run `./build.sh`, and drop the resulting
-`.wasm` into your server. Everything else — the toolchain, the target, the
-contract bindings, the build wiring — is already set up.
+A sandboxed WASM replacement for `jellyfin-plugin-webhook`, for the Ferrofin media server.
 
-> **What is a Ferrofin plugin?** A sandboxed WebAssembly component the server
-> loads at startup from `{data_dir}/plugins/`. It runs *inside* the server but
-> with **no filesystem and no network of its own** — it can only do the small,
-> explicit set of things the host grants it (log, read its config, make
-> host-mediated HTTP requests, query the library, write media segments,
-> contribute metadata). That list is the whole security boundary. See
-> [The sandbox](#the-sandbox-what-you-can-and-cant-do) below.
+**Status: written but never compiled or run.** The environment it was written in had no Rust toolchain
+or network. Expect a few compile errors to fix (see "If it doesn't compile") and verify the event
+payloads against your server (see "First run").
 
----
-
-## Quick start
-
-You need [`rustup`](https://rustup.rs) installed. That's the only prerequisite —
-the pinned toolchain and the `wasm32-wasip2` target install themselves on your
-first build (see `rust-toolchain.toml`).
+## Build
 
 ```sh
-# 1. Clone this template (rename the directory to your plugin).
-git clone https://github.com/mangoleaf/ferrofin-plugin-template my-ferrofin-plugin && cd my-ferrofin-plugin
+git clone https://github.com/mangoleaf/ferrofin-plugin-template ferrofin-webhook
+cd ferrofin-webhook
 
-# 2. Give your plugin a unique identity.
-uuidgen        # copy the result…
-#   …and paste it into [package.metadata.ferrofin] guid in Cargo.toml (also
-#   set name/description there — descriptor() reads them at build time).
-#   Rename the crate in [package] name too.
+# Keep the template's Cargo.toml, build.rs, build.sh, rust-toolchain.toml and wit/.
+# Replace/add only these:
+cp /path/to/this/src/lib.rs            src/lib.rs
+cp /path/to/this/src/template.rs       src/template.rs
+cp /path/to/this/src/config_page.html  src/config_page.html
 
-# 3. Write your plugin: edit src/lib.rs (it compiles and runs as-is to start).
-
-# 4. Build.
-./build.sh
-
-# 5. Install: copy the artifact into your server and restart it.
-cp dist/*.wasm {ferrofin_data_dir}/plugins/
-#   …restart Ferrofin, then enable the plugin in Dashboard → Plugins.
+# wit/ferrofin-plugin.wit must match your SERVER's version (the template README says 0.3.0,
+# its main branch says 0.5.0; the server refuses a mismatch). Copy it from the Ferrofin
+# release you run.
 ```
 
-That's the whole loop. From here you only ever touch `src/lib.rs` (and
-`Cargo.toml` if you add dependencies).
+Edit `Cargo.toml`:
 
----
+```toml
+[package.metadata.ferrofin]
+guid = "228e29dd-d211-401c-ab76-372c81280e25"   # MUST equal PLUGIN_ID in src/lib.rs
+name = "Webhook"
+description = "Notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy and generic webhooks"
 
-## Releasing & distribution
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 
-When you push this repo to GitHub, the included workflows (`.github/workflows/`,
-all actions pinned by commit SHA) give you the full Jellyfin-style distribution
-flow: users add your repository URL to Ferrofin **once**, then install and
-update your plugin from the dashboard — the server downloads, verifies, and
-stages it; a restart activates it.
-
-**Releasing** is one step: bump `version` in `Cargo.toml` (semver
-`MAJOR.MINOR.PATCH`) and merge to `main`. The release workflow then:
-
-1. builds the `.wasm` and publishes a `vX.Y.Z` GitHub Release with it attached;
-2. regenerates `manifest.json` from **all** releases — for each version:
-   the asset's download URL, its MD5 (`checksum`, the Jellyfin-standard field),
-   its SHA-256 (`sha256`, Ferrofin's stronger extension — preferred by the
-   server), and the `targetAbi` read from the vendored WIT contract;
-3. publishes the manifest to the `gh-pages` branch.
-
-Identity (guid/name/description) comes from `[package.metadata.ferrofin]` in
-`Cargo.toml` — the same values `descriptor()` compiles in via `build.rs`, so
-the id your plugin reports at runtime can never drift from its catalog entry
-(Ferrofin verifies this at install time and refuses mismatches).
-
-**One-time setup** after pushing to GitHub: enable Pages
-(Settings → Pages → *Deploy from a branch* → `gh-pages`). Your repository URL
-is then:
-
+[features]
+strict-egress = []
 ```
-https://<owner>.github.io/<repo>/manifest.json
-```
-
-**How users install** (the primary flow — no shell access needed):
-
-1. Ferrofin dashboard → Plugins → Repositories → add the URL above.
-2. Catalog → your plugin → Install. The server downloads it over HTTPS,
-   verifies the checksum, validates it is a real `ferrofin:plugin` component
-   with the right ABI and identity, and stages it.
-3. Restart Ferrofin (the dashboard shows the pending-restart flag). Done —
-   enable/configure it under Plugins.
-
-**Manual install** (dev workflow / air-gapped servers): build locally and drop
-the artifact in yourself:
 
 ```sh
+cargo test --lib template     # unit tests for the template engine (runs on your host target)
 ./build.sh
-cp dist/*.wasm {ferrofin_data_dir}/plugins/   # then restart Ferrofin
+cp dist/*.wasm {ferrofin_data_dir}/plugins/   # then restart Ferrofin; enable under Dashboard -> Plugins
 ```
 
-## What you implement
+(`cargo test` on the host target may need `--target <your host triple>` because the template pins wasm32-wasip2.)
 
-Your plugin is the `Guest` trait in `src/lib.rs`. Every method is optional in
-spirit — return the empty/`None` default for anything you don't need:
+## Configuration (Dashboard -> Plugins -> Webhook -> Settings)
 
-| Method | When it's called | Return when unused |
-|---|---|---|
-| `descriptor()` | once at load — your id, name, version | *(required)* |
-| `default_config()` | first install — the seed config JSON | `"{}"` |
-| `config_pages()` | at load — your dashboard settings page(s) | `vec![]` *(Ferrofin then shows a generic JSON editor for your config)* |
-| `web_transforms()` | at load — patches to served jellyfin-web files (client-side hooks; **JS injection into every user's browser** — most plugins: none) | `vec![]` |
-| `handle_request(req)` | per request to `/Plugins/{guid}/web/*` — your plugin's own HTTP API (**anonymous-reachable**; gate on `req.is_admin` etc.) | `404` |
-| `tasks()` | at load — the dashboard tasks you offer | `vec![]` |
-| `run_task(id)` | when a task runs (on demand or scheduled) | — |
-| `on_event(name, json)` | on each server event while enabled | *(do nothing)* |
-| `metadata_lookup(item, ids)` | per item during a library scan | `Ok(None)` |
+Each destination has: type, enabled, notification types, item-type filter, user filter, template,
+throttle, and type-specific fields. Stored as JSON, e.g.:
 
-## What you can call
+```json
+{
+  "server_name": "Home",
+  "server_url": "https://media.example.com",
+  "destinations": [{
+    "name": "Family Discord", "kind": "discord", "enabled": true,
+    "url": "https://discord.com/api/webhooks/...",
+    "notification_types": ["PlaybackStart", "ItemAdded"],
+    "item_types": ["Movie", "Episode"],
+    "template": "{{{Username}}} {{{Verb}}} {{{Name}}}"
+  }]
+}
+```
 
-The host grants your plugin exactly these — nothing else exists in the sandbox.
-Full signatures and docs are in [`wit/ferrofin-plugin.wit`](wit/ferrofin-plugin.wit),
-and there's a copy-paste cheat-sheet at the bottom of `src/lib.rs`.
+Types: `generic discord slack telegram gotify pushbullet pushover ntfy`.
+Templates are Handlebars-style (`{{Var}}` HTML-escaped, `{{{Var}}}` raw) with `if_equals`, `if_exist`,
+`if`, `unless`, `link_to`, `url_encode`, `json_encode`. Variables use the same names as the Jellyfin plugin
+(`Username`, `Name`, `ItemType`, `SeriesName`, `PlaybackPosition`, `RunTime`, `Timestamp`, ...).
 
-- **`log(level, message)`** — write to the server log.
-- **`get_config()`** — your persisted config JSON (the admin edits it in the
-  dashboard; `{}` until they save something).
-- **`http_fetch(request)`** — outbound HTTP the host performs for you (the only
-  network access). Public destinations only by default; the admin can allowlist
-  your plugin for private/LAN hosts.
-- **`query_items(query)`** — read-only library queries (≤1000 rows per call).
-- **`write_media_segments(item_id, segments)`** — persist Intro/Outro/Recap/…
-  segments, scoped to your plugin.
-- **`get_state(key)` / `set_state(key, value)`** — a small per-plugin key/value
-  store (per-user settings, cursors; the admin never sees it).
-- **`next_up(user_id, limit)`** — the user's next-episodes queue.
+## Parity with jellyfin-plugin-webhook
 
-## The sandbox: what you can and can't do
+| Jellyfin plugin | Here |
+|---|---|
+| Discord, Slack, Gotify, Pushover, Pushbullet, Generic | Yes |
+| SMTP | **No.** Plugins have no sockets. Use a mail HTTP API through `generic`. |
+| Telegram, ntfy | Added |
+| Handlebars + helpers | Own implementation of the documented subset (no `#each`, partials, nested paths) |
+| `json_encode` | Escapes for use inside a string; adds **no** surrounding quotes (unverified against upstream) |
+| Notification type filter, user filter, item-type filter | Yes |
+| Existing Jellyfin plugin settings | **Not importable** (different config format) |
+| Headers, send-all-properties, trim whitespace, skip empty body | Yes (generic) |
+| Variables from the event payload | Yes, flattened; Jellyfin names are aliased from likely Ferrofin keys |
+| Item variables (name, type, year, genres, runtime, series/season/album names) | Via the host's `query-items` |
+| `Overview`, `Tagline`, `Provider_*`, `Audio_0_*`, `Video_0_*`, `Subtitle_0_*`, `AspectRatio` | **Only if present in the event payload.** The plugin API's item projection doesn't expose them. |
+| `ServerId`, `ServerVersion` | Not available; `ServerName`/`ServerUrl` come from settings |
+| `Timestamp` | UTC only (no timezone access) |
 
-This is the point of the WASM model, so be clear on it:
+## First run (do this before trusting it)
 
-**Your plugin can never**, no matter what you write: read or write **any file**
-(media, the server database, host keys — none of it), open its **own** network
-connections, run host code or spawn processes, read server memory, or exceed
-its memory/CPU-time limits. A crash or timeout is contained and, if repeated,
-the plugin is sidelined — it can't take the server down.
+1. Set server log level to debug, add one destination, tick `PlaybackStart`, play something.
+2. Read the `webhook: event ...` line in the log. That is the real payload shape.
+3. Fix the `ALIASES` table in `src/lib.rs` for any variable that came out empty.
+4. Event names: only `PlaybackStart` and `LibraryChanged` are confirmed by the WIT. The others
+   (`PlaybackStopped`, `SessionStarted`, auth/user/plugin events) are guesses from Ferrofin PRs;
+   `normalize()` maps likely names to the Jellyfin ones and passes unknown names through.
+   `ItemAdded`/`ItemDeleted` are derived from `LibraryChanged` payload keys `ItemsAdded`/`ItemsRemoved`
+   (Jellyfin's shape; unverified).
 
-**Your plugin can**, through the host functions above: read the library
-**catalog** (titles, ids, paths — never file contents) and make **host-mediated
-HTTP** requests. So a plugin *can* legitimately reach out to a metadata API, and
-a malicious one could send your catalog somewhere — install plugins you have
-reason to trust. Private/loopback/LAN addresses are refused by default; a
-specific plugin gets them via the server's `FERROFIN_WASM_PRIVATE_HTTP_ALLOW`.
+## Security notes
 
-Practical consequences for you: **don't add crates that touch files or sockets**
-— they won't link or won't work. Do your I/O through `http_fetch`. Keep handlers
-quick (there's a per-call deadline). Hold state in `static`s if you must, but
-treat the config JSON and the library as your only durable storage.
+* `declared_egress` returns `*` (user-configured URLs), so the host logs a warning at load. Build with
+  `--features strict-egress` to pin Discord/Slack/Telegram/Pushover/Pushbullet/ntfy.sh only
+  (then `generic`, `gotify` and self-hosted `ntfy` won't work).
+* LAN targets (local Gotify/ntfy/Home Assistant) need `FERROFIN_WASM_PRIVATE_HTTP_ALLOW` on the server.
+* Tokens live in the plugin config (visible to admins). Telegram's token is part of the request URL;
+  the host debug-logs destinations, so don't leave debug logging on.
+* The test endpoint (`POST /Plugins/{id}/web/test`) is in the anonymous-reachable URL space and
+  checks `is_admin` itself.
+* No web transforms: nothing is injected into users' browsers.
 
-## Configuration & your settings page
+## If it doesn't compile
 
-`default_config()` returns the JSON seeded on first install; you read the
-current value with `host::get_config()` (a JSON string — parse it however you
-like, e.g. add `serde_json` to `Cargo.toml`). A plugin that needs no config
-just returns `"{}"`.
-
-The admin edits that JSON through **your settings page**: `config_pages()`
-returns raw HTML in the standard jellyfin-web plugin-page shape (see the
-worked example in `src/lib.rs` — a `data-role="page"` root plus an inline
-script that loads the config with `ApiClient.getPluginConfiguration` and saves
-it with `ApiClient.updatePluginConfiguration`). The dashboard shows a
-**Settings** button on your plugin automatically. Ship no page and Ferrofin
-synthesizes a generic JSON editor instead, so your plugin is configurable
-either way.
-
-**Trust note:** your page's HTML/JS runs in the *admin's browser* with the
-admin's session — it is dashboard code, not sandboxed plugin code. (This is
-exactly how Jellyfin plugin pages work.)
-
-## Other languages
-
-The build here is Rust (via `wit-bindgen`), which is the smoothest path. But the
-contract is a language-neutral **WASM component** interface — any toolchain that
-targets the WASM component model against `wit/ferrofin-plugin.wit` produces a
-loadable plugin. If you go that route, this repo is still useful as the contract
-+ the install instructions; swap out the Rust build for yours.
-
-## Contract version
-
-The vendored `wit/ferrofin-plugin.wit` is `ferrofin:plugin@0.5.0`. **It is 0.x
-and unstable** — a minor bump may require rebuilding, and the server refuses to
-load a component built against a different version (it names both versions in
-the error). To target a newer server, replace `wit/ferrofin-plugin.wit` with
-that version from the Ferrofin repo and rebuild.
-
-## Licensing
-
-- The **scaffolding** in this template (`src/lib.rs`, `build.sh`, config files)
-  is provided under the MIT license (see [`LICENSE`](LICENSE)) — it's a starting
-  point; your plugin's own code is yours to license as you choose (the
-  `Cargo.toml` `license` field is a placeholder — set it).
-- **`wit/ferrofin-plugin.wit`** is Ferrofin's interface definition, vendored
-  here for building, and is **GPL-3.0-only** (Ferrofin is GPL-3.0-only). If you
-  distribute your plugin, understand you're building against a GPL interface;
-  when in doubt, consult the Ferrofin project about plugin licensing.
+* Host calls take/return different ownership than assumed (`&HttpRequest` vs `HttpRequest`, etc.):
+  change only the wrappers at the top of `lib.rs`.
+* `generate!`/`export!` header differs from your template: keep the template's header.
+* Struct field names come from the WIT (kebab-case -> snake_case). Check them against your WIT version.
+* The WIT is GPL-3.0-only; consider that when licensing a distributed build.

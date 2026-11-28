@@ -1,37 +1,38 @@
 # ─────────────────────────────────────────────────────────────────────────
-# Ferrofin plugin — build config. You should not need to touch anything here
-# except the [package] name/version/description.
+# Ferrofin Webhook plugin — build config.
 #
 # Build:  ./build.sh   (or:  cargo build --release --target wasm32-wasip2)
 # Output: dist/<name>.wasm  →  drop into {ferrofin_data_dir}/plugins/, restart
 # ─────────────────────────────────────────────────────────────────────────
 [package]
-# TODO: rename this to your plugin's crate name (lowercase-with-dashes).
-name = "ferrofin-plugin-template"
+name = "ferrofin-plugin-webhook"
 version = "0.2.1"
 edition = "2021"
-# TODO: choose your plugin's license (this is YOUR code). See README "Licensing".
 license = "MIT OR Apache-2.0"
-description = "A Ferrofin WASM plugin."
+description = "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook."
 publish = false
 
-# ── Your plugin's identity — the single source of truth ─────────────────
-# Read by build.rs (which feeds descriptor() in src/lib.rs) AND by
-# scripts/gen-manifest.sh (which builds the repository manifest), so the id
-# your plugin reports at runtime can never drift from the catalog entry.
-# ⚠️ TODO after cloning: run `uuidgen` and replace the guid — two plugins
-# with the same guid collide.
+# ── Plugin identity — keep in sync with src/lib.rs ──────────────────────
+# guid        MUST equal PLUGIN_ID in src/lib.rs.
+# name        MUST equal the name in descriptor() ("Webhook").
+# description MUST equal the description in descriptor() (copied verbatim
+#             from src/lib.rs). The template's README says Ferrofin checks
+#             the catalog entry against the plugin's runtime identity at
+#             install time and refuses mismatches.
 [package.metadata.ferrofin]
-guid = "77d9370b-2875-44f8-be55-decd46652c49"
-name = "Hello Ferrofin"
-description = "The hello-world Ferrofin plugin: logs a greeting from a scheduled task."
+guid = "228e29dd-d211-401c-ab76-372c81280e25"
+name = "Webhook"
+description = "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook."
 owner = "mangoleaf"
 category = "General"
-# YOUR PLUGIN'S ENTIRE PUBLIC NETWORK REACH — the auditable egress allowlist,
-# enforced by the server (deny-by-default; empty = no internet access at all).
-# Exact hosts, "*.sub.example" wildcards, or "*" for user-configured
-# destinations (the server warns loudly about "*" plugins at load).
-egress = []
+# Public network reach. "*" because destination URLs are user-configured
+# (Discord/Slack/Telegram/Gotify/self-hosted ntfy/generic webhooks). The server
+# warns about "*" plugins at load. src/lib.rs returns the same value from
+# declared_egress() unless built with `--features strict-egress`; if you use
+# that feature, replace this with the explicit host list below:
+#   egress = ["discord.com", "discordapp.com", "hooks.slack.com",
+#             "api.telegram.org", "api.pushover.net", "api.pushbullet.com", "ntfy.sh"]
+egress = ["*"]
 
 # A WASM component is a standalone artifact, not part of a Cargo workspace.
 [workspace]
@@ -41,12 +42,16 @@ egress = []
 crate-type = ["cdylib"]
 
 [dependencies]
-# The only required dependency: it turns wit/ferrofin-plugin.wit into the Rust
-# `Guest` trait + `host` bindings you implement in src/lib.rs.
+# Turns wit/ferrofin-plugin.wit into the Rust `Guest` trait + `host` bindings.
 wit-bindgen = "0.63"
-# Add whatever your plugin needs (serde_json is a common one for parsing the
-# config JSON and any http-fetch response bodies). Remember: no crate that
-# touches the filesystem or opens sockets will work — the sandbox denies both.
+# Config + event payload (de)serialization. Both are pure Rust and work in the sandbox.
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[features]
+# Pins declared_egress() to the hosted services only (generic, Gotify and
+# self-hosted ntfy destinations stop working). Update `egress` above to match.
+strict-egress = []
 
 [profile.release]
 # Small artifacts load faster and keep the plugin's memory footprint low.
