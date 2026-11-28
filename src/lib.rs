@@ -192,7 +192,11 @@ const CONFIG_STATE_KEY: &str = "config_json";
 fn load_config() -> Config {
     let raw = host::get_config();
     if let Ok(c) = serde_json::from_str::<Config>(&raw) {
-        if !c.destinations.is_empty() || !c.server_name.is_empty() || !c.server_url.is_empty() {
+        if !c.destinations.is_empty()
+            || !c.server_name.is_empty()
+            || !c.server_url.is_empty()
+            || !c.api_key.is_empty()
+        {
             state_set(CONFIG_STATE_KEY, Some(raw.as_bytes()));
             return c;
         }
@@ -304,25 +308,41 @@ fn norm_id(s: &str) -> String {
 }
 
 fn fetch_item_dto(base: &str, api_key: &str, item_id: &str, user_id: Option<&str>) -> Option<Value> {
-    let url = match user_id.filter(|u| !u.trim().is_empty()) {
-        Some(uid) => format!("{base}/Users/{uid}/Items/{item_id}"),
-        None => format!("{base}/Items/{item_id}"),
+    let uid = user_id.map(str::trim).filter(|u| !u.is_empty());
+    let url = match uid {
+        Some(u) => format!("{base}/Users/{u}/Items/{item_id}"),
+        None => format!("{base}/Items?ids={item_id}&fields=Overview,Taglines,ProviderIds"),
     };
-    let resp = fetch(HttpRequest {
+    let auth_header = format!(
+        "MediaBrowser Token=\"{}\", Client=\"Ferrofin Webhook\", Device=\"Server\", DeviceId=\"ferrofin-webhook\", Version=\"{}\"",
+        api_key.replace('"', ""),
+        env!("CARGO_PKG_VERSION")
+    );
+    let resp = match fetch(HttpRequest {
         method: "GET".into(),
-        url,
+        url: url.clone(),
         headers: vec![
-            ("X-Emby-Token".into(), api_key.to_string()),
+            ("Authorization".into(), auth_header),
             ("Accept".into(), "application/json".into()),
         ],
         body: None,
-    })
-    .ok()?;
+    }) {
+        Ok(r) => r,
+        Err(e) => {
+            log(LogLevel::Warn, &format!("webhook: item API fetch failed for {url}: {e}"));
+            return None;
+        }
+    };
     if resp.status >= 400 {
-        log(LogLevel::Debug, &format!("webhook: item API lookup HTTP {}", resp.status));
+        log(LogLevel::Warn, &format!("webhook: item API lookup HTTP {} for {url}", resp.status));
         return None;
     }
-    serde_json::from_slice::<Value>(&resp.body).ok()
+    let parsed: Value = serde_json::from_slice(&resp.body).ok()?;
+    if uid.is_some() {
+        Some(parsed)
+    } else {
+        parsed.get("Items").and_then(Value::as_array).and_then(|a| a.first().cloned())
+    }
 }
 
 fn apply_dto_fields(v: &mut Vars, dto: &Value) {
