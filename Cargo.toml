@@ -6,7 +6,7 @@
 # ─────────────────────────────────────────────────────────────────────────
 [package]
 name = "ferrofin-plugin-webhook"
-version = "0.2.3"
+version = "0.2.4"
 edition = "2021"
 license = "MIT OR Apache-2.0"
 description = "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook."
