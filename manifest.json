@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Webhook",
+    "description": "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook.",
+    "overview": "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook.",
+    "owner": "vip20",
+    "category": "General",
+    "guid": "228e29dd-d211-401c-ab76-372c81280e25",
+    "versions": [
+      {
+        "version": "0.2.2",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.2/ferrofin_plugin_webhook.wasm",
+        "checksum": "54a7d1208b43e502ac941bf42fb3765d",
+        "sha256": "798736fb03fd7a0454ded230bd891aec9c2ec22bc26f6a01cc3d19ff663b19ba",
+        "timestamp": "2026-11-28T19:30:22Z",
+        "repositoryName": "vip20/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+      },
+      {
+        "version": "0.2.1",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.1/ferrofin_plugin_webhook.wasm",
+        "checksum": "df3df52a099657660969e4acf0e8cda6",
+        "sha256": "a392f15694ef70499c7252cb167ebad662ff72a056572ff63636ea39656e54e7",
+        "timestamp": "2026-11-28T18:51:43Z",
+        "repositoryName": "vip20/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+      }
+    ]
+  }
+]
