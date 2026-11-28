@@ -8,6 +8,16 @@
     "guid": "228e29dd-d211-401c-ab76-372c81280e25",
     "versions": [
       {
+        "version": "0.2.4",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.4/ferrofin_plugin_webhook.wasm",
+        "checksum": "9700fdf83a7234be2a01223be14e320f",
+        "sha256": "9e7e7bfa451528740dc9d08defd2a8778fb6423db050db2b42eff2e6a508d176",
+        "timestamp": "2026-11-28T19:49:19Z",
+        "repositoryName": "vip20/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+      },
+      {
         "version": "0.2.3",
         "targetAbi": "ferrofin:plugin@0.5.0",
         "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.3/ferrofin_plugin_webhook.wasm",
