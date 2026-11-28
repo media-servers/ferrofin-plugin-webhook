@@ -90,6 +90,7 @@ fn now_secs() -> i64 {
 struct Config {
     server_name: String,
     server_url: String,
+    api_key: String,
     destinations: Vec<Destination>,
 }
 
@@ -302,6 +303,86 @@ fn norm_id(s: &str) -> String {
     s.replace('-', "").to_ascii_lowercase()
 }
 
+fn fetch_item_dto(base: &str, api_key: &str, item_id: &str, user_id: Option<&str>) -> Option<Value> {
+    let url = match user_id.filter(|u| !u.trim().is_empty()) {
+        Some(uid) => format!("{base}/Users/{uid}/Items/{item_id}"),
+        None => format!("{base}/Items/{item_id}"),
+    };
+    let resp = fetch(HttpRequest {
+        method: "GET".into(),
+        url,
+        headers: vec![
+            ("X-Emby-Token".into(), api_key.to_string()),
+            ("Accept".into(), "application/json".into()),
+        ],
+        body: None,
+    })
+    .ok()?;
+    if resp.status >= 400 {
+        log(LogLevel::Debug, &format!("webhook: item API lookup HTTP {}", resp.status));
+        return None;
+    }
+    serde_json::from_slice::<Value>(&resp.body).ok()
+}
+
+fn apply_dto_fields(v: &mut Vars, dto: &Value) {
+    let Some(obj) = dto.as_object() else { return };
+    let str_field = |k: &str| obj.get(k).and_then(Value::as_str).map(str::to_string);
+    let num_field = |k: &str| obj.get(k).and_then(|x| x.as_i64().map(|n| n.to_string()));
+
+    if let Some(s) = str_field("Name") { set_default(v, "Name", s); }
+    if let Some(s) = str_field("Type") { set_default(v, "ItemType", s); }
+    if let Some(s) = str_field("Overview") { set_default(v, "Overview", s); }
+    if let Some(s) = str_field("SeriesName") { set_default(v, "SeriesName", s); }
+    if let Some(s) = str_field("SeriesId") { set_default(v, "SeriesId", s); }
+    if let Some(s) = str_field("SeasonName") { set_default(v, "SeasonName", s); }
+    if let Some(s) = str_field("Album") { set_default(v, "Album", s); }
+    if let Some(s) = str_field("AlbumArtist") { set_default(v, "Artist", s); }
+    if let Some(s) = str_field("PremiereDate") { set_default(v, "PremiereDate", s); }
+    if let Some(s) = num_field("ProductionYear") { set_default(v, "Year", s); }
+    if let Some(s) = num_field("ParentIndexNumber") { set_default(v, "SeasonNumber", s); }
+    if let Some(s) = num_field("IndexNumber") { set_default(v, "EpisodeNumber", s); }
+    if let Some(s) = num_field("IndexNumberEnd") { set_default(v, "EpisodeNumberEnd", s); }
+    if let Some(s) = num_field("RunTimeTicks") { set_default(v, "RunTimeTicks", s); }
+    if let Some(t) = obj
+        .get("Taglines")
+        .and_then(Value::as_array)
+        .and_then(|a| a.first())
+        .and_then(Value::as_str)
+    {
+        set_default(v, "Tagline", t.to_string());
+    }
+    if let Some(pids) = obj.get("ProviderIds").and_then(Value::as_object) {
+        for (k, val) in pids {
+            if let Some(s) = val.as_str() {
+                set_default(v, &format!("Provider_{}", k.to_ascii_lowercase()), s.to_string());
+            }
+        }
+    }
+}
+
+/// Optional enrichment via Ferrofin's HTTP API when `server_url` and `api_key` are configured
+/// (needed for fields `query-items` omits: Overview, Tagline, SeasonNumber, EpisodeNumber, ProviderIds).
+fn enrich_from_api(cfg: &Config, v: &mut Vars, item_id: &str, user_id: Option<&str>) {
+    let base = cfg.server_url.trim().trim_end_matches('/');
+    let key = cfg.api_key.trim();
+    if key.is_empty() || (!base.starts_with("http://") && !base.starts_with("https://")) {
+        return;
+    }
+    let Some(dto) = fetch_item_dto(base, key, item_id, user_id) else { return };
+    apply_dto_fields(v, &dto);
+    // If an episode has no overview of its own, fall back to its series overview.
+    if v.get("Overview").is_none_or(|s| s.trim().is_empty()) {
+        if let Some(series_id) = v.get("SeriesId").cloned().filter(|s| !s.is_empty()) {
+            if let Some(series_dto) = fetch_item_dto(base, key, &series_id, user_id) {
+                if let Some(ov) = series_dto.get("Overview").and_then(Value::as_str) {
+                    set_default(v, "Overview", ov.to_string());
+                }
+            }
+        }
+    }
+}
+
 /// Fills missing variables from the library (the plugin API exposes a small projection:
 /// no overview/tagline/provider ids/stream info/season+episode numbers).
 fn enrich(v: &mut Vars, item_id: &str, user_id: Option<&str>) {
@@ -419,6 +500,7 @@ fn build_vars(cfg: &Config, nt: &str, event_name: &str, payload: &Value) -> Vars
     let item_id = v.get("ItemId").cloned().unwrap_or_default();
     let user_id = v.get("UserId").cloned();
     if !item_id.is_empty() {
+        enrich_from_api(cfg, &mut v, &item_id, user_id.as_deref());
         enrich(&mut v, &item_id, user_id.as_deref());
     }
 
@@ -1350,6 +1432,7 @@ mod tests {
         let cfg = Config {
             server_name: "Home".into(),
             server_url: "https://media.example.com/".into(),
+            api_key: String::new(),
             destinations: vec![Destination {
                 enabled: true,
                 kind: "discord".into(),
@@ -1398,5 +1481,31 @@ mod tests {
         assert_eq!(js_start["embeds"][0]["color"], 0x00FF00);
         assert_eq!(js_stop["embeds"][0]["color"], 0xFF0000);
         assert_eq!(js_added["embeds"][0]["color"], 0x112233);
+    }
+
+    #[test]
+    fn dto_fields_populate_overview_and_episode_numbers() {
+        let dto = json!({
+            "Name": "Pilot",
+            "Type": "Episode",
+            "Overview": "An awesome show overview.",
+            "SeriesName": "Severance",
+            "SeriesId": "series-1",
+            "ParentIndexNumber": 1,
+            "IndexNumber": 2,
+            "ProductionYear": 2022,
+            "Taglines": ["Work is a mystery"],
+            "ProviderIds": { "Tmdb": "12345" }
+        });
+        let mut v = Vars::new();
+        apply_dto_fields(&mut v, &dto);
+        for base in ["SeasonNumber", "EpisodeNumber"] {
+            pad_num(&mut v, base);
+        }
+        assert_eq!(v.get("Overview").map(String::as_str), Some("An awesome show overview."));
+        assert_eq!(v.get("SeasonNumber00").map(String::as_str), Some("01"));
+        assert_eq!(v.get("EpisodeNumber00").map(String::as_str), Some("02"));
+        assert_eq!(v.get("Tagline").map(String::as_str), Some("Work is a mystery"));
+        assert_eq!(v.get("Provider_tmdb").map(String::as_str), Some("12345"));
     }
 }

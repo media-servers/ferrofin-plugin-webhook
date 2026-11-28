@@ -116,6 +116,11 @@
       <div class="wh-desc">Available as {{ServerUrl}} (used for links &amp; images)</div>
     </div>
   </div>
+  <div class="wh-row">
+    <label class="wh-l" for="wh-api-key">Ferrofin API Key (optional)</label>
+    <input type="text" id="wh-api-key" class="emby-input" placeholder="Dashboard -> API Keys">
+    <div class="wh-desc">Optional. Lets the plugin fetch {{Overview}}, {{SeasonNumber00}}/{{EpisodeNumber00}}, and {{Tagline}} from Server URL during playback (if Server URL is local/LAN, allow it via <code>FERROFIN_WASM_PRIVATE_HTTP_ALLOW</code>).</div>
+  </div>
 
   <div id="wh-list"></div>
 
@@ -133,7 +138,7 @@
 (function () {
   var PLUGIN_ID = "__PLUGIN_ID__";
   var page = document.querySelector('#FerrofinWebhookPage');
-  var cfg = { server_name: '', server_url: '', destinations: [] };
+  var cfg = { server_name: '', server_url: '', api_key: '', destinations: [] };
   var collapsed = {};
   var statusMsg = {};
 
@@ -188,16 +193,16 @@
     '    "embeds": [{',
     '        "author": {',
     '            {{#if_equals ItemType \'Episode\'}}',
-    '                "name": "Playback Started \u2022 {{{SeriesName}}} S{{SeasonNumber00}}E{{EpisodeNumber00}} ~ {{{Name}}}",',
+    '                "name": "Playback Started \u2022 {{{SeriesName}}}{{#if_exist SeasonNumber00}} S{{SeasonNumber00}}E{{EpisodeNumber00}}{{/if_exist}} ~ {{{Name}}}",',
     '            {{else}}',
-    '                "name": "Playback Started \u2022 {{{Name}}} ({{Year}})",',
+    '                "name": "Playback Started \u2022 {{{Name}}}{{#if_exist Year}} ({{Year}}){{/if_exist}}",',
     '            {{/if_equals}}',
     '            "url": "{{ServerUrl}}/web/#/details?id={{ItemId}}&serverId={{ServerId}}"',
     '        },',
     '        "thumbnail": {',
     '            "url": "{{ServerUrl}}/Items/{{ItemId}}/Images/Primary"',
     '        },',
-    '        "description": "> {{{Overview}}}\\n\\n``[{{PlaybackPosition}}/{{RunTime}}]``",',
+    '        "description": "{{#if_exist Overview}}> {{{Overview}}}\\n\\n{{/if_exist}}``[{{PlaybackPosition}}/{{RunTime}}]``",',
     '        "color": "{{EmbedColor}}",',
     '        "footer": {',
     '            "text": "{{{ServerName}}}",',
@@ -217,15 +222,15 @@
     '        "author": {',
     '            {{#if_equals ItemType \'Episode\'}}',
     '                {{#if_equals PlayedToCompletion true}}',
-    '                    "name": "Playback Completed \u2022 {{{SeriesName}}} S{{SeasonNumber00}}E{{EpisodeNumber00}} ~ {{{Name}}}",',
+    '                    "name": "Playback Completed \u2022 {{{SeriesName}}}{{#if_exist SeasonNumber00}} S{{SeasonNumber00}}E{{EpisodeNumber00}}{{/if_exist}} ~ {{{Name}}}",',
     '                {{else}}',
-    '                    "name": "Playback Stopped \u2022 {{{SeriesName}}} S{{SeasonNumber00}}E{{EpisodeNumber00}} ~ {{{Name}}}",',
+    '                    "name": "Playback Stopped \u2022 {{{SeriesName}}}{{#if_exist SeasonNumber00}} S{{SeasonNumber00}}E{{EpisodeNumber00}}{{/if_exist}} ~ {{{Name}}}",',
     '                {{/if_equals}}',
     '            {{else}}',
     '                {{#if_equals PlayedToCompletion true}}',
-    '                    "name": "Playback Completed \u2022 {{{Name}}} ({{Year}})",',
+    '                    "name": "Playback Completed \u2022 {{{Name}}}{{#if_exist Year}} ({{Year}}){{/if_exist}}",',
     '                {{else}}',
-    '                    "name": "Playback Stopped \u2022 {{{Name}}} ({{Year}})",',
+    '                    "name": "Playback Stopped \u2022 {{{Name}}}{{#if_exist Year}} ({{Year}}){{/if_exist}}",',
     '                {{/if_equals}}',
     '            {{/if_equals}}',
     '            "url": "{{ServerUrl}}/web/#/details?id={{ItemId}}&serverId={{ServerId}}"',
@@ -233,7 +238,7 @@
     '        "thumbnail": {',
     '            "url": "{{ServerUrl}}/Items/{{ItemId}}/Images/Primary"',
     '        },',
-    '        "description": "> {{{Overview}}}\\n\\n``[{{PlaybackPosition}}/{{RunTime}}]``",',
+    '        "description": "{{#if_exist Overview}}> {{{Overview}}}\\n\\n{{/if_exist}}``[{{PlaybackPosition}}/{{RunTime}}]``",',
     '        "color": "{{EmbedColor}}",',
     '        "footer": {',
     '            "text": "{{{ServerName}}}",',
@@ -430,6 +435,7 @@
   function render() {
     page.querySelector('#wh-server-name').value = cfg.server_name || '';
     page.querySelector('#wh-server-url').value = cfg.server_url || '';
+    page.querySelector('#wh-api-key').value = cfg.api_key || '';
 
     var html = cfg.destinations.map(function (d, i) {
       d.templates = d.templates || {};
@@ -511,6 +517,7 @@
   function syncField(el) {
     if (el.id === 'wh-server-name') { cfg.server_name = el.value; return; }
     if (el.id === 'wh-server-url') { cfg.server_url = el.value; return; }
+    if (el.id === 'wh-api-key') { cfg.api_key = el.value; return; }
     var i = el.getAttribute('data-i'), f = el.getAttribute('data-f'), t = el.getAttribute('data-t');
     if (i === null || !t) { return; }
     i = +i;
@@ -614,6 +621,7 @@
   function save() {
     cfg.server_name = page.querySelector('#wh-server-name').value;
     cfg.server_url = page.querySelector('#wh-server-url').value.trim().replace(/\/+$/, '');
+    cfg.api_key = page.querySelector('#wh-api-key').value.trim();
     page.querySelector('#wh-server-url').value = cfg.server_url;
     Dashboard.showLoadingMsg();
     ApiClient.updatePluginConfiguration(PLUGIN_ID, cfg).then(function (r) {
@@ -627,7 +635,7 @@
 
   page.addEventListener('input', function (e) {
     var t = e.target.getAttribute && e.target.getAttribute('data-t');
-    if (e.target.id === 'wh-server-name' || e.target.id === 'wh-server-url' ||
+    if (e.target.id === 'wh-server-name' || e.target.id === 'wh-server-url' || e.target.id === 'wh-api-key' ||
         (t && t !== 'kind' && t !== 'set' && t !== 'bool')) {
       syncField(e.target);
     }
