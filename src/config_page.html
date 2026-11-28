@@ -1,135 +1,349 @@
 <div id="FerrofinWebhookPage" data-role="page" class="page type-interior pluginConfigurationPage" data-require="emby-input,emby-button,emby-select,emby-checkbox">
 <style>
-  #FerrofinWebhookPage .content-primary { max-width: 860px; }
-  #FerrofinWebhookPage .wh-card {
-    border: 1px solid rgba(128, 128, 128, 0.35);
-    border-radius: 6px;
-    padding: 1.2em 1.35em;
-    margin: 1.25em 0;
+  #FerrofinWebhookPage {
+    --wh-border: rgba(128, 128, 128, 0.28);
+    --wh-surface: rgba(128, 128, 128, 0.06);
+    --wh-surface-2: rgba(128, 128, 128, 0.12);
+    --wh-accent: #00a4dc;
+    --wh-ok: #2ea043;
+    --wh-err: #e5534b;
+    --wh-warn: #d29922;
+    max-width: 1120px;
+    font-size: 14px;
+    line-height: 1.5;
   }
-  #FerrofinWebhookPage .wh-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75em;
-    flex-wrap: wrap;
-    padding-bottom: .75em;
-    margin-bottom: 1em;
-    border-bottom: 1px solid rgba(128, 128, 128, 0.22);
+  #FerrofinWebhookPage * { box-sizing: border-box; }
+  #FerrofinWebhookPage .wh-header { margin-bottom: 1.4em; }
+  #FerrofinWebhookPage .wh-header h2 { margin: 0 0 .3em 0; font-size: 1.5em; font-weight: 600; }
+  #FerrofinWebhookPage .wh-sub { margin: 0; opacity: .76; }
+
+  #FerrofinWebhookPage .wh-panel {
+    border: 1px solid var(--wh-border);
+    background: var(--wh-surface);
+    border-radius: 8px;
+    padding: 1.15em 1.3em;
+    margin-bottom: 1.25em;
   }
-  #FerrofinWebhookPage .wh-head-left { display: flex; align-items: center; gap: .6em; cursor: pointer; }
-  #FerrofinWebhookPage .wh-title { font-size: 1.1em; font-weight: 600; margin: 0; }
-  #FerrofinWebhookPage .wh-actions { display: flex; gap: .5em; align-items: center; flex-wrap: wrap; }
-  #FerrofinWebhookPage .wh-row { margin: .95em 0; }
-  #FerrofinWebhookPage .wh-grid {
+  #FerrofinWebhookPage .wh-grid-3 {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 1em;
+  }
+  #FerrofinWebhookPage .wh-grid-2 {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: .85em;
+    gap: .95em;
   }
-  #FerrofinWebhookPage label.wh-l { display: block; margin-bottom: .32em; font-weight: 500; }
+  #FerrofinWebhookPage .wh-row { margin: .9em 0; }
+  #FerrofinWebhookPage .wh-row:first-child { margin-top: 0; }
+  #FerrofinWebhookPage .wh-row:last-child { margin-bottom: 0; }
+
+  #FerrofinWebhookPage label.wh-l {
+    display: block;
+    font-weight: 600;
+    margin-bottom: .35em;
+  }
   #FerrofinWebhookPage input[type=text],
   #FerrofinWebhookPage input[type=number],
   #FerrofinWebhookPage select,
   #FerrofinWebhookPage textarea {
     width: 100%;
-    box-sizing: border-box;
-    padding: .52em .65em;
+    padding: .55em .7em;
     color: inherit;
-    background: transparent;
-    border: 1px solid rgba(128, 128, 128, 0.45);
-    border-radius: 4px;
+    background: rgba(128, 128, 128, 0.08);
+    border: 1px solid var(--wh-border);
+    border-radius: 5px;
     font: inherit;
+    transition: border-color .15s;
   }
   #FerrofinWebhookPage select option { color: #111; background: #fff; }
   #FerrofinWebhookPage textarea {
     min-height: 7.5em;
-    font-family: monospace;
-    font-size: .9em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .88em;
     line-height: 1.45;
     resize: vertical;
   }
-  #FerrofinWebhookPage .wh-desc { font-size: .88em; opacity: .74; margin-top: .28em; line-height: 1.4; }
-  #FerrofinWebhookPage .wh-checks {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: .45em .8em;
-    margin-top: .4em;
+  #FerrofinWebhookPage input:focus,
+  #FerrofinWebhookPage select:focus,
+  #FerrofinWebhookPage textarea:focus {
+    outline: none;
+    border-color: var(--wh-accent);
   }
-  #FerrofinWebhookPage .wh-checks label { display: flex; align-items: center; gap: .45em; cursor: pointer; }
-  #FerrofinWebhookPage .wh-ev-box {
-    border: 1px solid rgba(128, 128, 128, 0.28);
-    border-radius: 5px;
-    padding: .9em 1em;
-    margin: .75em 0;
-  }
-  #FerrofinWebhookPage .wh-ev-head {
+  #FerrofinWebhookPage .wh-hint { font-size: .88em; opacity: .72; margin-top: .3em; }
+
+  #FerrofinWebhookPage .wh-toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: .75em;
     flex-wrap: wrap;
-    margin-bottom: .6em;
+    margin: 1.25em 0 .75em 0;
   }
-  #FerrofinWebhookPage .wh-ev-name { font-weight: 600; font-size: .98em; }
-  #FerrofinWebhookPage .wh-color-row { display: flex; align-items: center; gap: .55em; flex-wrap: wrap; }
-  #FerrofinWebhookPage .wh-color-row input[type=color] {
-    width: 2.6em;
-    height: 2.2em;
-    padding: .1em;
-    border: 1px solid rgba(128, 128, 128, 0.45);
+  #FerrofinWebhookPage .wh-toolbar-title { font-size: 1.15em; font-weight: 600; }
+  #FerrofinWebhookPage .wh-btn-group { display: flex; gap: .5em; align-items: center; flex-wrap: wrap; }
+
+  #FerrofinWebhookPage button.wh-btn {
+    padding: .48em .9em;
+    border: 1px solid var(--wh-border);
+    border-radius: 5px;
+    background: var(--wh-surface-2);
+    color: inherit;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: .35em;
+  }
+  #FerrofinWebhookPage button.wh-btn:hover { border-color: var(--wh-accent); }
+  #FerrofinWebhookPage button.wh-btn-primary {
+    background: var(--wh-accent);
+    border-color: var(--wh-accent);
+    color: #fff;
+    font-weight: 600;
+  }
+  #FerrofinWebhookPage button.wh-btn-danger:hover { border-color: var(--wh-err); color: var(--wh-err); }
+  #FerrofinWebhookPage button.wh-btn-sm { padding: .34em .7em; font-size: .88em; }
+
+  #FerrofinWebhookPage .wh-card {
+    border: 1px solid var(--wh-border);
+    background: var(--wh-surface);
+    border-radius: 8px;
+    margin: 1em 0;
+    overflow: hidden;
+  }
+  #FerrofinWebhookPage .wh-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75em;
+    flex-wrap: wrap;
+    padding: .85em 1.2em;
+    background: var(--wh-surface);
+  }
+  #FerrofinWebhookPage .wh-card-head-left {
+    display: flex;
+    align-items: center;
+    gap: .65em;
+    cursor: pointer;
+    user-select: none;
+  }
+  #FerrofinWebhookPage .wh-card-name { font-size: 1.1em; font-weight: 600; }
+  #FerrofinWebhookPage .wh-card-type { opacity: .68; font-size: .92em; }
+  #FerrofinWebhookPage .wh-card-body {
+    padding: 1.2em;
+    border-top: 1px solid var(--wh-border);
+  }
+
+  #FerrofinWebhookPage .wh-sec { margin-bottom: 1.35em; padding-bottom: 1.2em; border-bottom: 1px solid var(--wh-border); }
+  #FerrofinWebhookPage .wh-sec:last-child { margin-bottom: 0; padding-bottom: 0; border-bottom: none; }
+  #FerrofinWebhookPage .wh-sec-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75em;
+    flex-wrap: wrap;
+    margin-bottom: .75em;
+  }
+  #FerrofinWebhookPage .wh-sec-title { font-size: 1.02em; font-weight: 600; margin: 0; }
+
+  #FerrofinWebhookPage .wh-checks {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(195px, 1fr));
+    gap: .45em .85em;
+  }
+  #FerrofinWebhookPage .wh-checks label {
+    display: flex;
+    align-items: center;
+    gap: .5em;
+    padding: .25em .35em;
     border-radius: 4px;
-    background: transparent;
     cursor: pointer;
   }
-  #FerrofinWebhookPage .wh-color-row input[type=text] { width: 9.5em; }
-  #FerrofinWebhookPage .wh-bar {
+  #FerrofinWebhookPage .wh-checks label:hover { background: var(--wh-surface-2); }
+
+  #FerrofinWebhookPage .wh-editor-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(290px, 1fr);
+    gap: 1.1em;
+    align-items: start;
+  }
+  @media (max-width: 820px) {
+    #FerrofinWebhookPage .wh-editor-split { grid-template-columns: 1fr; }
+  }
+
+  #FerrofinWebhookPage .wh-ev-box {
+    border: 1px solid var(--wh-border);
+    border-radius: 6px;
+    padding: .9em 1em;
+    margin-bottom: .85em;
+    background: rgba(128, 128, 128, 0.04);
+  }
+  #FerrofinWebhookPage .wh-ev-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: .6em;
     flex-wrap: wrap;
-    margin-bottom: .35em;
+    margin-bottom: .6em;
   }
-  #FerrofinWebhookPage details { margin: .85em 0; }
+  #FerrofinWebhookPage .wh-ev-name { font-weight: 600; }
+
+  #FerrofinWebhookPage .wh-color-wrap { display: flex; align-items: center; gap: .45em; }
+  #FerrofinWebhookPage .wh-color-wrap input[type=color] {
+    width: 2.5em;
+    height: 2.15em;
+    padding: .1em;
+    border: 1px solid var(--wh-border);
+    border-radius: 4px;
+    background: transparent;
+    cursor: pointer;
+  }
+  #FerrofinWebhookPage .wh-color-wrap input[type=text] { width: 7.5em; }
+
+  #FerrofinWebhookPage .wh-preview-card {
+    border: 1px solid var(--wh-border);
+    border-radius: 6px;
+    padding: .9em 1em;
+    background: var(--wh-surface);
+    position: sticky;
+    top: 1em;
+  }
+  #FerrofinWebhookPage .wh-discord-mock {
+    background: #2b2d31;
+    color: #dbdee1;
+    border-radius: 6px;
+    padding: .8em .95em;
+    margin-top: .65em;
+    font-size: .92em;
+  }
+  #FerrofinWebhookPage .wh-discord-bot {
+    font-weight: 600;
+    color: #fff;
+    margin-bottom: .3em;
+    display: flex;
+    align-items: center;
+    gap: .45em;
+  }
+  #FerrofinWebhookPage .wh-discord-app {
+    font-size: .72em;
+    background: #5865f2;
+    color: #fff;
+    padding: .1em .4em;
+    border-radius: 3px;
+    font-weight: 600;
+  }
+  #FerrofinWebhookPage .wh-discord-embed {
+    border-left: 4px solid #33cc33;
+    background: #232428;
+    border-radius: 4px;
+    padding: .7em .85em;
+    margin-top: .4em;
+  }
+  #FerrofinWebhookPage .wh-discord-author { font-weight: 600; color: #fff; margin-bottom: .35em; }
+  #FerrofinWebhookPage .wh-discord-desc { white-space: pre-wrap; word-break: break-word; color: #dbdee1; line-height: 1.45; }
+  #FerrofinWebhookPage .wh-discord-foot { font-size: .82em; color: #949ba4; margin-top: .5em; }
+
+  #FerrofinWebhookPage .wh-tg-mock {
+    background: rgba(0, 136, 204, 0.12);
+    border: 1px solid rgba(0, 136, 204, 0.35);
+    border-radius: 8px;
+    padding: .8em .95em;
+    margin-top: .65em;
+    white-space: pre-wrap;
+    word-break: break-word;
+    line-height: 1.45;
+  }
+  #FerrofinWebhookPage .wh-preview-pre {
+    margin: .55em 0 0 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .82em;
+    white-space: pre-wrap;
+    word-break: break-word;
+    max-height: 240px;
+    overflow: auto;
+  }
+
+  #FerrofinWebhookPage .wh-status {
+    padding: .55em .9em;
+    border-radius: 5px;
+    margin: 0 1.2em .8em 1.2em;
+    font-weight: 500;
+  }
+  #FerrofinWebhookPage .wh-status.ok { background: rgba(46, 160, 67, 0.16); border: 1px solid rgba(46, 160, 67, 0.45); }
+  #FerrofinWebhookPage .wh-status.err { background: rgba(229, 83, 75, 0.16); border: 1px solid rgba(229, 83, 75, 0.45); }
+
+  #FerrofinWebhookPage details { margin: .75em 0; }
   #FerrofinWebhookPage summary { cursor: pointer; font-weight: 500; padding: .2em 0; }
-  #FerrofinWebhookPage .wh-status { margin: .65em 0 0 0; font-size: .92em; }
-  #FerrofinWebhookPage .wh-status.ok { color: #4caf50; }
-  #FerrofinWebhookPage .wh-status.err { color: #f44336; }
-  #FerrofinWebhookPage .wh-footer { display: flex; gap: .75em; align-items: center; flex-wrap: wrap; margin-top: 1.25em; }
-  #FerrofinWebhookPage button.wh-sm { padding: .35em .75em; font-size: .88em; }
+  #FerrofinWebhookPage code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: .88em;
+    padding: .08em .3em;
+    background: var(--wh-surface-2);
+    border-radius: 3px;
+  }
+
+  #FerrofinWebhookPage .wh-save-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: .75em;
+    flex-wrap: wrap;
+    padding: .9em 1.2em;
+    margin-top: 1.25em;
+    border: 1px solid var(--wh-border);
+    border-radius: 8px;
+    background: var(--wh-surface);
+  }
+  #FerrofinWebhookPage .wh-dirty { color: var(--wh-warn); font-weight: 500; display: none; }
+  #FerrofinWebhookPage .wh-dirty.on { display: inline; }
 </style>
 
 <div data-role="content">
 <div class="content-primary">
-  <h2>Webhook Notifications</h2>
-  <p class="wh-desc">Configure Discord, Telegram, or Generic HTTP webhooks. All selected events and their colors/templates can be configured together below.</p>
+  <div class="wh-header">
+    <h2>Webhook Notifications</h2>
+    <p class="wh-sub">Send playback, library, and server notifications to Discord, Telegram, or any HTTP endpoint.</p>
+  </div>
 
-  <div class="wh-grid">
-    <div class="wh-row">
-      <label class="wh-l" for="wh-server-name">Server Name</label>
-      <input type="text" id="wh-server-name" class="emby-input" placeholder="My Server">
-      <div class="wh-desc">Available as {{ServerName}}</div>
-    </div>
-    <div class="wh-row">
-      <label class="wh-l" for="wh-server-url">Server URL</label>
-      <input type="text" id="wh-server-url" class="emby-input" placeholder="https://media.example.com">
-      <div class="wh-desc">Available as {{ServerUrl}} (used for links &amp; images)</div>
+  <div class="wh-panel">
+    <div class="wh-grid-3">
+      <div class="wh-row">
+        <label class="wh-l" for="wh-server-name">Server Name</label>
+        <input type="text" id="wh-server-name" placeholder="My Media Server">
+        <div class="wh-hint">Available as <code>{{ServerName}}</code></div>
+      </div>
+      <div class="wh-row">
+        <label class="wh-l" for="wh-server-url">Server URL</label>
+        <input type="text" id="wh-server-url" placeholder="https://media.example.com">
+        <div class="wh-hint">Available as <code>{{ServerUrl}}</code> (links &amp; artwork)</div>
+      </div>
+      <div class="wh-row">
+        <label class="wh-l" for="wh-api-key">Ferrofin API Key (optional)</label>
+        <input type="text" id="wh-api-key" placeholder="Dashboard -> API Keys">
+        <div class="wh-hint">Enables <code>{{Overview}}</code> &amp; <code>S01E01</code> during playback</div>
+      </div>
     </div>
   </div>
-  <div class="wh-row">
-    <label class="wh-l" for="wh-api-key">Ferrofin API Key (optional)</label>
-    <input type="text" id="wh-api-key" class="emby-input" placeholder="Dashboard -> API Keys">
-    <div class="wh-desc">Optional. Lets the plugin fetch {{Overview}}, {{SeasonNumber00}}/{{EpisodeNumber00}}, and {{Tagline}} from Server URL during playback (if Server URL is local/LAN, allow it via <code>FERROFIN_WASM_PRIVATE_HTTP_ALLOW</code>).</div>
+
+  <div class="wh-toolbar">
+    <span class="wh-toolbar-title">Destinations</span>
+    <div class="wh-btn-group">
+      <button type="button" class="wh-btn" id="wh-add-discord">+ Discord</button>
+      <button type="button" class="wh-btn" id="wh-add-telegram">+ Telegram</button>
+      <button type="button" class="wh-btn" id="wh-add-generic">+ Generic HTTP</button>
+    </div>
   </div>
 
   <div id="wh-list"></div>
 
-  <div class="wh-footer">
-    <button type="button" id="wh-add-discord" class="raised emby-button">Add Discord</button>
-    <button type="button" id="wh-add-telegram" class="raised emby-button">Add Telegram</button>
-    <button type="button" id="wh-add-generic" class="raised emby-button">Add Generic HTTP</button>
-    <button type="button" id="wh-save" class="raised button-submit emby-button">Save</button>
-    <span id="wh-save-msg" class="wh-desc" style="margin:0"></span>
+  <div class="wh-save-bar">
+    <div>
+      <span id="wh-dirty" class="wh-dirty">Unsaved changes</span>
+      <span id="wh-save-msg" class="wh-hint" style="margin:0"></span>
+    </div>
+    <button type="button" id="wh-save" class="wh-btn wh-btn-primary">Save Settings</button>
   </div>
 </div>
 </div>
@@ -139,29 +353,28 @@
   var PLUGIN_ID = "__PLUGIN_ID__";
   var page = document.querySelector('#FerrofinWebhookPage');
   var cfg = { server_name: '', server_url: '', api_key: '', destinations: [] };
-  var collapsed = {};
-  var statusMsg = {};
+  var ui = { open: {}, lastFocus: {}, status: {}, previewSample: {} };
 
   var COMMON_EVENTS = [
-    ['PlaybackStart', 'Playback Start'],
-    ['PlaybackStop', 'Playback Stop'],
-    ['ItemAdded', 'Item Added'],
-    ['ItemDeleted', 'Item Deleted'],
-    ['AuthenticationSuccess', 'Sign In'],
-    ['AuthenticationFailure', 'Sign-In Failed']
+    ['PlaybackStart', 'Playback Started'],
+    ['PlaybackStop', 'Playback Stopped'],
+    ['ItemAdded', 'New Media Added'],
+    ['ItemDeleted', 'Media Removed'],
+    ['AuthenticationSuccess', 'User Sign-In'],
+    ['AuthenticationFailure', 'Failed Sign-In']
   ];
 
   var MORE_EVENTS = [
     ['PlaybackProgress', 'Playback Progress'],
-    ['SessionStart', 'Session Start'],
+    ['SessionStart', 'Session Started'],
     ['UserCreated', 'User Created'],
     ['UserDeleted', 'User Deleted'],
     ['UserLockedOut', 'User Locked Out'],
     ['UserPasswordChanged', 'Password Changed'],
     ['UserUpdated', 'User Updated'],
-    ['UserDataSaved', 'User Data Saved'],
+    ['UserDataSaved', 'Watch State Updated'],
     ['SubtitleDownloadFailure', 'Subtitle Download Failed'],
-    ['TaskCompleted', 'Task Completed'],
+    ['TaskCompleted', 'Scheduled Task Completed'],
     ['PendingRestart', 'Pending Restart'],
     ['PluginInstalling', 'Plugin Installing'],
     ['PluginInstalled', 'Plugin Installed'],
@@ -184,6 +397,29 @@
 
   var ITEM_TYPES = ['Movie', 'Episode', 'Season', 'Series', 'Audio', 'MusicAlbum', 'Video'];
   var KINDS = [['discord', 'Discord'], ['telegram', 'Telegram'], ['generic', 'Generic HTTP']];
+  var KIND_LABELS = { discord: 'Discord', telegram: 'Telegram', generic: 'Generic HTTP' };
+
+  var INSERT_VARS = [
+    ['Username', 'User Name'],
+    ['Name', 'Title / Episode Name'],
+    ['SeriesName', 'Series Name'],
+    ['SeasonNumber00', 'Season (01)'],
+    ['EpisodeNumber00', 'Episode (01)'],
+    ['Year', 'Release Year'],
+    ['Overview', 'Overview / Synopsis'],
+    ['PlaybackPosition', 'Playback Position'],
+    ['RunTime', 'Total Runtime'],
+    ['PlayedToCompletion', 'Played To Completion'],
+    ['DeviceName', 'Device Name'],
+    ['ClientName', 'Client App'],
+    ['ServerName', 'Server Name'],
+    ['ServerUrl', 'Server URL'],
+    ['UserId', 'User ID'],
+    ['ItemId', 'Item ID'],
+    ['EmbedColor', 'Embed Color'],
+    ['MentionType', 'Mention'],
+    ['Timestamp', 'UTC Timestamp']
+  ];
 
   var DISCORD_START_PRESET = [
     '{',
@@ -252,12 +488,13 @@
   var TELEGRAM_PRESET = [
     '<b>{{NotificationType}}</b>',
     '{{#if_equals ItemType \'Episode\'}}',
-    '{{{SeriesName}}} S{{SeasonNumber00}}E{{EpisodeNumber00}} \u2014 <b>{{{Name}}}</b>',
+    '{{{SeriesName}}}{{#if_exist SeasonNumber00}} S{{SeasonNumber00}}E{{EpisodeNumber00}}{{/if_exist}} \u2014 <b>{{{Name}}}</b>',
     '{{else}}',
     '<b>{{{Name}}}</b>{{#if_exist Year}} ({{Year}}){{/if_exist}}',
     '{{/if_equals}}',
+    '{{#if_exist Overview}}<i>{{Overview}}</i>{{/if_exist}}',
     '{{#if_exist Username}}User: {{Username}}{{/if_exist}}{{#if_exist DeviceName}} ({{DeviceName}}){{/if_exist}}',
-    '{{#if_exist RunTime}}[{{PlaybackPosition}}/{{RunTime}}]{{/if_exist}}'
+    '{{#if_exist RunTime}}<code>[{{PlaybackPosition}}/{{RunTime}}]</code>{{/if_exist}}'
   ].join('\n');
 
   var GENERIC_PRESET = JSON.stringify({
@@ -268,6 +505,9 @@
     item_type: "{{ItemType}}",
     name: "{{{Name}}}",
     series: "{{{SeriesName}}}",
+    season: "{{SeasonNumber00}}",
+    episode: "{{EpisodeNumber00}}",
+    overview: "{{{Overview}}}",
     position: "{{PlaybackPosition}}",
     runtime: "{{RunTime}}",
     played_to_completion: "{{PlayedToCompletion}}",
@@ -278,6 +518,11 @@
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
+  }
+
+  function setDirty(v) {
+    var el = page.querySelector('#wh-dirty');
+    if (el) { el.classList.toggle('on', !!v); }
   }
 
   function toHexColor(val, fallback) {
@@ -301,9 +546,8 @@
 
   function newDest(kind) {
     kind = kind || 'discord';
-    var labels = { discord: 'Discord', telegram: 'Telegram', generic: 'Generic HTTP' };
     return {
-      name: labels[kind] || 'Destination',
+      name: KIND_LABELS[kind] || 'Webhook',
       enabled: true,
       kind: kind,
       url: '',
@@ -335,38 +579,272 @@
     };
   }
 
+  function resolvedColorHex(d, nt, isDone) {
+    var cols = d.embed_colors || {};
+    if (cols[nt] && cols[nt].trim()) { return toHexColor(cols[nt], '#00a4dc'); }
+    if (d.embed_color && d.embed_color.trim()) { return toHexColor(d.embed_color, '#00a4dc'); }
+    if (nt === 'PlaybackStop' && isDone) { return '#3399ff'; }
+    return DEFAULT_COLORS[nt] || '#00a4dc';
+  }
+
+  function sampleVarsFor(d, mode) {
+    var baseUrl = String(cfg.server_url || 'https://media.example.com').replace(/\/+$/, '');
+    var mention = (d.mention_type || '').toLowerCase() === 'everyone' ? '@everyone'
+      : (d.mention_type || '').toLowerCase() === 'here' ? '@here' : (d.mention_type || '');
+    var isEpisode = mode.indexOf('ep') === 0;
+    var isStop = mode.indexOf('stop') >= 0;
+    var isDone = mode.indexOf('done') >= 0;
+    var nt = isStop ? 'PlaybackStop' : 'PlaybackStart';
+    var colorHex = resolvedColorHex(d, nt, isDone);
+
+    return {
+      NotificationType: nt,
+      Verb: isStop ? 'stopped playing' : 'started playing',
+      Username: 'Alex',
+      NotificationUsername: (d.bot_username || '').trim() || 'Alex',
+      BotUsername: (d.bot_username || '').trim(),
+      UserId: 'u-101',
+      ItemId: 'item-505',
+      ServerId: 'srv-01',
+      ServerName: cfg.server_name || 'Home Media',
+      ServerUrl: baseUrl,
+      AvatarUrl: d.avatar_url || '',
+      MentionType: mention,
+      EmbedColor: String(parseInt(colorHex.slice(1), 16)),
+      EmbedColorHex: colorHex.toUpperCase(),
+      ItemType: isEpisode ? 'Episode' : 'Movie',
+      Name: isEpisode ? 'Good News About Hell' : 'Dune: Part Two',
+      SeriesName: isEpisode ? 'Severance' : '',
+      SeasonNumber: isEpisode ? '1' : '',
+      SeasonNumber00: isEpisode ? '01' : '',
+      EpisodeNumber: isEpisode ? '1' : '',
+      EpisodeNumber00: isEpisode ? '01' : '',
+      Year: isEpisode ? '2022' : '2024',
+      Overview: isEpisode
+        ? 'Mark leads a team of office workers whose memories have been surgically divided between work and personal lives.'
+        : 'Paul Atreides unites with Chani and the Fremen while seeking revenge against the conspirators.',
+      PlaybackPosition: isDone ? '00:56:00' : (isStop ? '00:24:15' : '00:00:00'),
+      RunTime: isEpisode ? '00:56:00' : '02:46:00',
+      PlayedToCompletion: isDone ? 'true' : 'false',
+      DeviceName: 'Living Room TV',
+      ClientName: 'Ferrofin Web',
+      Timestamp: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z')
+    };
+  }
+
+  function jsonEscStr(s) {
+    return String(s).replace(/\\/g, '\\\\').replace(/"/g, '\\"')
+      .replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t');
+  }
+
+  function evalSimpleTpl(tpl, vars, escapeKind) {
+    function evalArg(tok) {
+      tok = tok.trim();
+      if ((tok[0] === '"' && tok[tok.length - 1] === '"') || (tok[0] === "'" && tok[tok.length - 1] === "'")) {
+        return tok.slice(1, -1);
+      }
+      if (Object.prototype.hasOwnProperty.call(vars, tok)) { return String(vars[tok] || ''); }
+      if (/^(true|false)$/i.test(tok)) { return tok.toLowerCase(); }
+      if (/^-?\d+(\.\d+)?$/.test(tok)) { return tok; }
+      return '';
+    }
+    function tokSplit(s) {
+      var out = [], cur = '', q = null;
+      for (var k = 0; k < s.length; k++) {
+        var ch = s[k];
+        if (q) { cur += ch; if (ch === q) { q = null; } continue; }
+        if (ch === '"' || ch === "'") { q = ch; cur += ch; }
+        else if (/\s/.test(ch)) { if (cur) { out.push(cur); cur = ''; } }
+        else { cur += ch; }
+      }
+      if (cur) { out.push(cur); }
+      return out;
+    }
+    tpl = tpl.replace(/\{\{!--[\s\S]*?--\}\}/g, '').replace(/\{\{![\s\S]*?\}\}/g, '');
+    var re = /\{\{\{([\s\S]*?)\}\}\}|\{\{([\s\S]*?)\}\}/g;
+    var root = [], stack = [{ nodes: root, elseNodes: null, inElse: false }];
+    var last = 0, m;
+    while ((m = re.exec(tpl)) !== null) {
+      if (m.index > last) {
+        var curTop = stack[stack.length - 1];
+        (curTop.inElse ? curTop.elseNodes : curTop.nodes).push({ t: 'txt', v: tpl.slice(last, m.index) });
+      }
+      last = re.lastIndex;
+      var raw = m[1] != null;
+      var body = (raw ? m[1] : m[2]).trim().replace(/^~\s*|\s*~$/g, '');
+      if (body.indexOf('#') === 0) {
+        var parts = tokSplit(body.slice(1));
+        var node = { t: 'blk', name: parts[0], args: parts.slice(1), nodes: [], elseNodes: [] };
+        var top = stack[stack.length - 1];
+        (top.inElse ? top.elseNodes : top.nodes).push(node);
+        stack.push({ nodes: node.nodes, elseNodes: node.elseNodes, inElse: false });
+      } else if (body === 'else' || body === '^') {
+        stack[stack.length - 1].inElse = true;
+      } else if (body.indexOf('else ') === 0) {
+        var topE = stack[stack.length - 1];
+        topE.inElse = true;
+        var eParts = tokSplit(body.slice(5));
+        var eNode = { t: 'blk', name: eParts[0], args: eParts.slice(1), nodes: [], elseNodes: [], chained: true };
+        topE.elseNodes.push(eNode);
+        stack.push({ nodes: eNode.nodes, elseNodes: eNode.elseNodes, inElse: false, chained: true });
+      } else if (body.indexOf('/') === 0) {
+        while (stack.length > 1) {
+          var popped = stack.pop();
+          if (!popped.chained) { break; }
+        }
+      } else {
+        var curT = stack[stack.length - 1];
+        (curT.inElse ? curT.elseNodes : curT.nodes).push({ t: 'exp', body: body, raw: raw });
+      }
+    }
+    if (last < tpl.length) {
+      var topTail = stack[stack.length - 1];
+      (topTail.inElse ? topTail.elseNodes : topTail.nodes).push({ t: 'txt', v: tpl.slice(last) });
+    }
+    function run(list) {
+      return list.map(function (n) {
+        if (n.t === 'txt') { return n.v; }
+        if (n.t === 'exp') {
+          var p = tokSplit(n.body), val = '', helper = false;
+          if (p[0] === 'url_encode') { val = encodeURIComponent(evalArg(p[1] || '')); helper = true; }
+          else if (p[0] === 'json_encode') { val = jsonEscStr(evalArg(p[1] || '')); helper = true; }
+          else if (p[0] === 'html_encode') { val = esc(evalArg(p[1] || '')); helper = true; }
+          else { val = evalArg(p[0] || ''); }
+          if (helper) { return val; }
+          if (escapeKind === 'json') { return jsonEscStr(val); }
+          if (escapeKind === 'html' && !n.raw) { return esc(val); }
+          return val;
+        }
+        var a0 = evalArg(n.args[0] || ''), a1 = evalArg(n.args[1] || ''), ok = false;
+        if (n.name === 'if_equals') { ok = a0.toLowerCase() === a1.toLowerCase(); }
+        else if (n.name === 'if_not_equals') { ok = a0.toLowerCase() !== a1.toLowerCase(); }
+        else if (n.name === 'if_exist') { ok = a0.length > 0; }
+        else if (n.name === 'if') { ok = !(a0 === '' || a0.toLowerCase() === 'false' || a0 === '0'); }
+        else if (n.name === 'unless') { ok = (a0 === '' || a0.toLowerCase() === 'false' || a0 === '0'); }
+        return run(ok ? n.nodes : n.elseNodes);
+      }).join('');
+    }
+    return run(root);
+  }
+
+  function defaultTplFor(nt) {
+    if (nt === 'PlaybackStart' || nt === 'PlaybackProgress' || nt === 'PlaybackStop') {
+      return '{{{Username}}} {{{Verb}}} {{#if_exist SeriesName}}{{{SeriesName}}} - {{/if_exist}}{{{Name}}}{{#if_exist DeviceName}} on {{{DeviceName}}}{{/if_exist}}';
+    }
+    if (nt === 'ItemAdded') { return '{{#if_exist SeriesName}}{{{SeriesName}}} - {{/if_exist}}{{{Name}}} ({{{ItemType}}}) was added to the library'; }
+    if (nt === 'ItemDeleted') { return 'An item was removed from the library ({{{ItemId}}})'; }
+    return '{{{NotificationType}}}{{#if_exist Name}}: {{{Name}}}{{/if_exist}}';
+  }
+
+  function renderPreviewHtml(i) {
+    var d = cfg.destinations[i];
+    if (!d) { return ''; }
+    var sampleMode = ui.previewSample[i] || 'ep_start';
+    var vars = sampleVarsFor(d, sampleMode);
+    var nt = vars.NotificationType;
+    var tpls = d.templates || {};
+    var tpl = (tpls[nt] && tpls[nt].trim()) ? tpls[nt] : ((d.template && d.template.trim()) ? d.template : defaultTplFor(nt));
+    var isJsonTpl = (d.kind === 'discord' || d.kind === 'generic') && /^\s*[\{\[]/.test(tpl);
+    var escMode = isJsonTpl ? 'json' : ((d.kind === 'telegram' && (d.parse_mode || '').toLowerCase() === 'html') ? 'html' : 'plain');
+
+    if (d.kind === 'generic' && d.send_all_properties) {
+      return '<pre class="wh-preview-pre">' + esc(JSON.stringify(vars, null, 2)) + '</pre>';
+    }
+
+    var rendered = evalSimpleTpl(tpl, vars, escMode);
+    if (d.trim_whitespace !== false) { rendered = rendered.trim(); }
+
+    if (d.kind === 'discord') {
+      var colorCss = vars.EmbedColorHex;
+      if (isJsonTpl) {
+        try {
+          var obj = JSON.parse(rendered);
+          var emb = (obj.embeds && obj.embeds[0]) || {};
+          if (emb.color != null && String(emb.color).trim() !== '') { colorCss = toHexColor(emb.color, colorCss); }
+          var botName = obj.username || vars.NotificationUsername || 'Webhook';
+          var titleText = (emb.author && emb.author.name) || emb.title || '';
+          var descText = emb.description || '';
+          var footText = (emb.footer && emb.footer.text) || '';
+          return '<div class="wh-discord-mock">' +
+            '<div class="wh-discord-bot">' + esc(botName) + '<span class="wh-discord-app">APP</span></div>' +
+            (obj.content ? '<div style="margin-bottom:.3em">' + esc(obj.content) + '</div>' : '') +
+            '<div class="wh-discord-embed" style="border-left-color:' + esc(colorCss) + '">' +
+              (titleText ? '<div class="wh-discord-author">' + esc(titleText) + '</div>' : '') +
+              '<div class="wh-discord-desc">' + esc(descText) + '</div>' +
+              (footText ? '<div class="wh-discord-foot">' + esc(footText) + '</div>' : '') +
+            '</div></div>' +
+            '<details style="margin-top:.6em"><summary>View JSON payload</summary><pre class="wh-preview-pre">' + esc(JSON.stringify(obj, null, 2)) + '</pre></details>';
+        } catch (err) {
+          return '<div class="wh-status err" style="margin:.5em 0 0 0">Invalid JSON: ' + esc(err.message) + '</div>' +
+            '<pre class="wh-preview-pre">' + esc(rendered) + '</pre>';
+        }
+      }
+      return '<div class="wh-discord-mock">' +
+        '<div class="wh-discord-bot">' + esc((d.bot_username || '').trim() || 'Webhook') + '<span class="wh-discord-app">APP</span></div>' +
+        (vars.MentionType ? '<div style="margin-bottom:.3em">' + esc(vars.MentionType) + '</div>' : '') +
+        '<div class="wh-discord-embed" style="border-left-color:' + esc(colorCss) + '">' +
+          '<div class="wh-discord-desc">' + esc(rendered) + '</div>' +
+        '</div></div>';
+    }
+
+    if (d.kind === 'telegram') {
+      return '<div class="wh-tg-mock">' + esc(rendered) + '</div>';
+    }
+
+    if (isJsonTpl) {
+      try {
+        var gObj = JSON.parse(rendered);
+        return '<pre class="wh-preview-pre">' + esc(JSON.stringify(gObj, null, 2)) + '</pre>';
+      } catch (err2) {
+        return '<div class="wh-status err" style="margin:.5em 0 0 0">Invalid JSON: ' + esc(err2.message) + '</div>' +
+          '<pre class="wh-preview-pre">' + esc(rendered) + '</pre>';
+      }
+    }
+    return '<pre class="wh-preview-pre">' + esc(rendered) + '</pre>';
+  }
+
+  function updatePreview(i) {
+    var box = page.querySelector('[data-role="preview-' + i + '"]');
+    if (box) { box.innerHTML = renderPreviewHtml(i); }
+  }
+
   function connectionFieldsHtml(i, d) {
     if (d.kind === 'discord') {
       var defHex = toHexColor(d.embed_color, '#00a4dc');
       return '<div class="wh-row"><label class="wh-l">Webhook URL</label>' +
-          '<input type="text" data-i="' + i + '" data-f="url" data-t="text" placeholder="https://discord.com/api/webhooks/..." value="' + esc(d.url) + '"></div>' +
-        '<div class="wh-grid">' +
-          '<div class="wh-row"><label class="wh-l">Bot Username</label>' +
-            '<input type="text" data-i="' + i + '" data-f="bot_username" data-t="text" placeholder="Optional (defaults to user)" value="' + esc(d.bot_username) + '"></div>' +
-          '<div class="wh-row"><label class="wh-l">Avatar URL</label>' +
-            '<input type="text" data-i="' + i + '" data-f="avatar_url" data-t="text" placeholder="Optional https://..." value="' + esc(d.avatar_url) + '"></div>' +
-          '<div class="wh-row"><label class="wh-l">Fallback Embed Color</label>' +
-            '<div class="wh-color-row">' +
-              '<input type="color" data-i="' + i + '" data-f="embed_color" data-t="colorpick" value="' + esc(defHex) + '">' +
-              '<input type="text" data-i="' + i + '" data-f="embed_color" data-t="text" placeholder="#00a4dc" value="' + esc(d.embed_color) + '">' +
-            '</div></div>' +
-          '<div class="wh-row"><label class="wh-l">Mention</label>' +
-            '<select data-i="' + i + '" data-f="mention_type" data-t="text">' +
-              [['', 'None'], ['Everyone', '@everyone'], ['Here', '@here']].map(function (o) {
-                return '<option value="' + o[0] + '"' + ((d.mention_type || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
-              }).join('') +
-            '</select></div>' +
-        '</div>';
+          '<input type="text" data-i="' + i + '" data-f="url" data-t="text" placeholder="https://discord.com/api/webhooks/..." value="' + esc(d.url) + '">' +
+          '<div class="wh-hint">In Discord: Server Settings &rarr; Integrations &rarr; Webhooks &rarr; Copy Webhook URL.</div></div>' +
+        '<details><summary>Optional Discord settings (username, avatar, fallback color, mention)</summary>' +
+          '<div class="wh-grid-2" style="margin-top:.75em">' +
+            '<div class="wh-row"><label class="wh-l">Bot Username</label>' +
+              '<input type="text" data-i="' + i + '" data-f="bot_username" data-t="text" placeholder="Defaults to triggering user" value="' + esc(d.bot_username) + '"></div>' +
+            '<div class="wh-row"><label class="wh-l">Avatar URL</label>' +
+              '<input type="text" data-i="' + i + '" data-f="avatar_url" data-t="text" placeholder="https://..." value="' + esc(d.avatar_url) + '"></div>' +
+            '<div class="wh-row"><label class="wh-l">Fallback Embed Color</label>' +
+              '<div class="wh-color-wrap">' +
+                '<input type="color" data-i="' + i + '" data-f="embed_color" data-t="colorpick" value="' + esc(defHex) + '">' +
+                '<input type="text" data-i="' + i + '" data-f="embed_color" data-t="text" placeholder="#00a4dc" value="' + esc(d.embed_color) + '">' +
+              '</div></div>' +
+            '<div class="wh-row"><label class="wh-l">Mention</label>' +
+              '<select data-i="' + i + '" data-f="mention_type" data-t="text">' +
+                [['', 'None'], ['Everyone', 'Everyone (@everyone)'], ['Here', 'Here (@here)']].map(function (o) {
+                  return '<option value="' + o[0] + '"' + ((d.mention_type || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+                }).join('') +
+              '</select></div>' +
+          '</div>' +
+        '</details>';
     }
     if (d.kind === 'telegram') {
-      return '<div class="wh-grid">' +
+      return '<div class="wh-grid-3">' +
         '<div class="wh-row"><label class="wh-l">Bot Token</label>' +
-          '<input type="text" data-i="' + i + '" data-f="token" data-t="text" placeholder="123456:ABC-DEF..." value="' + esc(d.token) + '"></div>' +
+          '<input type="text" data-i="' + i + '" data-f="token" data-t="text" placeholder="123456:ABC-DEF..." value="' + esc(d.token) + '">' +
+          '<div class="wh-hint">From <code>@BotFather</code></div></div>' +
         '<div class="wh-row"><label class="wh-l">Chat ID</label>' +
-          '<input type="text" data-i="' + i + '" data-f="target" data-t="text" placeholder="-1001234567890" value="' + esc(d.target) + '"></div>' +
+          '<input type="text" data-i="' + i + '" data-f="target" data-t="text" placeholder="-1001234567890" value="' + esc(d.target) + '">' +
+          '<div class="wh-hint">User, group, or channel ID</div></div>' +
         '<div class="wh-row"><label class="wh-l">Parse Mode</label>' +
           '<select data-i="' + i + '" data-f="parse_mode" data-t="text">' +
-            [['', 'Plain text'], ['HTML', 'HTML'], ['Markdown', 'Markdown'], ['MarkdownV2', 'MarkdownV2']].map(function (o) {
+            [['', 'Plain text'], ['HTML', 'HTML (recommended)'], ['Markdown', 'Markdown'], ['MarkdownV2', 'MarkdownV2']].map(function (o) {
               return '<option value="' + o[0] + '"' + ((d.parse_mode || '') === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
             }).join('') +
           '</select></div>' +
@@ -376,8 +854,8 @@
     return '<div class="wh-row"><label class="wh-l">Webhook URL</label>' +
         '<input type="text" data-i="' + i + '" data-f="url" data-t="text" placeholder="https://example.com/webhook" value="' + esc(d.url) + '"></div>' +
       '<div class="wh-row"><label class="wh-l">Headers (one "Name: value" per line)</label>' +
-        '<textarea style="min-height:4.5em" data-i="' + i + '" data-f="headers" data-t="headers">' + esc(hdrs) + '</textarea></div>' +
-      '<div class="wh-row" style="display:flex;gap:1.25em;flex-wrap:wrap">' +
+        '<textarea style="min-height:4.5em" data-i="' + i + '" data-f="headers" data-t="headers" placeholder="Authorization: Bearer ...">' + esc(hdrs) + '</textarea></div>' +
+      '<div class="wh-btn-group" style="gap:1.2em">' +
         '<label><input type="checkbox" data-i="' + i + '" data-f="send_all_properties" data-t="bool"' + (d.send_all_properties ? ' checked' : '') + '> Send all properties as JSON</label>' +
         '<label><input type="checkbox" data-i="' + i + '" data-f="trim_whitespace" data-t="bool"' + (d.trim_whitespace !== false ? ' checked' : '') + '> Trim whitespace</label>' +
         '<label><input type="checkbox" data-i="' + i + '" data-f="skip_empty_message_body" data-t="bool"' + (d.skip_empty_message_body !== false ? ' checked' : '') + '> Skip empty body</label>' +
@@ -397,7 +875,7 @@
     var tpls = d.templates || {};
     var cols = d.embed_colors || {};
     if (!selected.length) {
-      return '<p class="wh-desc">Select at least one notification event above to configure its color and template.</p>';
+      return '<p class="wh-hint">Select one or more events above to configure colors and custom messages.</p>';
     }
     return selected.map(function (nt) {
       var rawCol = cols[nt] || '';
@@ -406,28 +884,27 @@
       var tplVal = tpls[nt] || '';
 
       var colorHtml = (d.kind === 'discord')
-        ? '<div class="wh-color-row">' +
-            '<span class="wh-desc" style="margin:0">Color:</span>' +
-            '<input type="color" data-i="' + i + '" data-ev="' + esc(nt) + '" data-t="evcolorpick" value="' + esc(pickHex) + '">' +
+        ? '<div class="wh-color-wrap">' +
+            '<input type="color" title="Pick color for ' + esc(nt) + '" data-i="' + i + '" data-ev="' + esc(nt) + '" data-t="evcolorpick" value="' + esc(pickHex) + '">' +
             '<input type="text" data-i="' + i + '" data-ev="' + esc(nt) + '" data-t="evcolortext" placeholder="' + esc(pickHex) + '" value="' + esc(rawCol) + '">' +
-            (rawCol ? '<button type="button" class="raised emby-button wh-sm" data-act="clear-ev-color" data-i="' + i + '" data-ev="' + esc(nt) + '">Reset</button>' : '') +
+            (rawCol ? '<button type="button" class="wh-btn wh-btn-sm" data-act="clear-ev-color" data-i="' + i + '" data-ev="' + esc(nt) + '">Reset</button>' : '') +
           '</div>'
         : '';
 
-      var presetLabel = (d.kind === 'discord' && nt === 'PlaybackStop') ? 'Load Stopped Preset'
-        : (d.kind === 'discord' ? 'Load Embed Preset' : 'Load Preset');
+      var presetLabel = (d.kind === 'discord' && nt === 'PlaybackStop') ? 'Stopped Preset'
+        : (d.kind === 'discord' ? 'Embed Preset' : 'Load Preset');
 
       return '<div class="wh-ev-box">' +
         '<div class="wh-ev-head">' +
-          '<span class="wh-ev-name">' + esc(eventLabel(nt)) + ' <span class="wh-desc">(' + esc(nt) + ')</span></span>' +
-          '<div class="wh-actions">' +
+          '<span class="wh-ev-name">' + esc(eventLabel(nt)) + '</span>' +
+          '<div class="wh-btn-group">' +
             colorHtml +
-            '<button type="button" class="raised emby-button wh-sm" data-act="preset-ev" data-i="' + i + '" data-ev="' + esc(nt) + '">' + presetLabel + '</button>' +
-            (tplVal.trim() ? '<button type="button" class="raised emby-button wh-sm" data-act="clear-ev-tpl" data-i="' + i + '" data-ev="' + esc(nt) + '">Use Default</button>' : '') +
-            '<button type="button" class="raised emby-button wh-sm" data-act="test" data-i="' + i + '" data-ev="' + esc(nt) + '">Test ' + esc(nt) + '</button>' +
+            '<button type="button" class="wh-btn wh-btn-sm" data-act="preset-ev" data-i="' + i + '" data-ev="' + esc(nt) + '">' + presetLabel + '</button>' +
+            (tplVal.trim() ? '<button type="button" class="wh-btn wh-btn-sm" data-act="clear-ev-tpl" data-i="' + i + '" data-ev="' + esc(nt) + '">Clear</button>' : '') +
+            '<button type="button" class="wh-btn wh-btn-sm" data-act="test" data-i="' + i + '" data-ev="' + esc(nt) + '">Test</button>' +
           '</div>' +
         '</div>' +
-        '<textarea data-i="' + i + '" data-ev="' + esc(nt) + '" data-t="tplmap" placeholder="Leave blank to use the Default Template below (or built-in default).">' + esc(tplVal) + '</textarea>' +
+        '<textarea data-i="' + i + '" data-ev="' + esc(nt) + '" data-t="tplmap" placeholder="Leave blank to use Default Template below (or built-in message)">' + esc(tplVal) + '</textarea>' +
       '</div>';
     }).join('');
   }
@@ -440,90 +917,138 @@
     var html = cfg.destinations.map(function (d, i) {
       d.templates = d.templates || {};
       d.embed_colors = d.embed_colors || {};
-      var isCollapsed = !!collapsed[i];
+      var isOpen = ui.open[i] !== false;
       var kindsList = KINDS.slice();
       if (d.kind && !kindsList.some(function (k) { return k[0] === d.kind; })) {
         kindsList.push([d.kind, d.kind]);
       }
       var moreCount = MORE_EVENTS.filter(function (p) { return (d.notification_types || []).indexOf(p[0]) >= 0; }).length;
-      var st = statusMsg[i];
+      var st = statusMsgHtml(i);
+      var sampleMode = ui.previewSample[i] || 'ep_start';
 
       return '<div class="wh-card">' +
-        '<div class="wh-head">' +
-          '<div class="wh-head-left" data-act="toggle" data-i="' + i + '">' +
-            '<span>' + (isCollapsed ? '\u25b8' : '\u25be') + '</span>' +
-            '<h3 class="wh-title" data-role="title-' + i + '">' + esc(d.name || ('Destination ' + (i + 1))) + '</h3>' +
-            '<span class="wh-desc" style="margin:0">(' + esc(d.kind) + (d.enabled ? '' : ', disabled') + ')</span>' +
+        '<div class="wh-card-head">' +
+          '<div class="wh-card-head-left" data-act="toggle" data-i="' + i + '">' +
+            '<span>' + (isOpen ? '\u25be' : '\u25b8') + '</span>' +
+            '<span class="wh-card-name" data-role="title-' + i + '">' + esc(d.name || ('Destination ' + (i + 1))) + '</span>' +
+            '<span class="wh-card-type">' + esc(KIND_LABELS[d.kind] || d.kind) + (d.enabled ? '' : ' (Paused)') + '</span>' +
           '</div>' +
-          '<div class="wh-actions">' +
-            '<button type="button" class="raised emby-button wh-sm" data-act="test" data-i="' + i + '">Test</button>' +
-            '<button type="button" class="raised emby-button wh-sm" data-act="dup" data-i="' + i + '">Duplicate</button>' +
-            '<button type="button" class="raised emby-button wh-sm" data-act="del" data-i="' + i + '">Delete</button>' +
+          '<div class="wh-btn-group">' +
+            '<label style="display:inline-flex;align-items:center;gap:.35em;margin-right:.3em;cursor:pointer">' +
+              '<input type="checkbox" data-i="' + i + '" data-f="enabled" data-t="bool"' + (d.enabled ? ' checked' : '') + '> Enabled</label>' +
+            '<button type="button" class="wh-btn wh-btn-sm" data-act="test" data-i="' + i + '">Send Test</button>' +
+            '<button type="button" class="wh-btn wh-btn-sm" data-act="dup" data-i="' + i + '">Duplicate</button>' +
+            '<button type="button" class="wh-btn wh-btn-sm wh-btn-danger" data-act="del" data-i="' + i + '">Delete</button>' +
           '</div>' +
         '</div>' +
-        (st ? '<div class="wh-status ' + (st.ok ? 'ok' : 'err') + '">' + esc(st.text) + '</div>' : '') +
-        (isCollapsed ? '' : (
-          '<div class="wh-row"><label><input type="checkbox" data-i="' + i + '" data-f="enabled" data-t="bool"' + (d.enabled ? ' checked' : '') + '> Enabled</label></div>' +
-          '<div class="wh-grid">' +
-            '<div class="wh-row"><label class="wh-l">Name</label><input type="text" data-i="' + i + '" data-f="name" data-t="name" value="' + esc(d.name) + '"></div>' +
-            '<div class="wh-row"><label class="wh-l">Type</label><select data-i="' + i + '" data-f="kind" data-t="kind">' +
-              kindsList.map(function (k) {
-                return '<option value="' + esc(k[0]) + '"' + (d.kind === k[0] ? ' selected' : '') + '>' + esc(k[1]) + '</option>';
-              }).join('') +
-            '</select></div>' +
-          '</div>' +
-          connectionFieldsHtml(i, d) +
-          '<div class="wh-row">' +
-            '<div class="wh-bar"><label class="wh-l" style="margin:0">Notification Events</label>' +
-              '<span class="wh-actions"><button type="button" class="raised emby-button wh-sm" data-act="ev-playback" data-i="' + i + '">Start + Stop</button>' +
-              '<button type="button" class="raised emby-button wh-sm" data-act="ev-clear" data-i="' + i + '">Clear</button></span></div>' +
-            eventChecksHtml(i, d, COMMON_EVENTS) +
-            '<details' + (moreCount ? ' open' : '') + '><summary>More events' + (moreCount ? ' (' + moreCount + ' selected)' : '') + '</summary>' + eventChecksHtml(i, d, MORE_EVENTS) + '</details>' +
-          '</div>' +
-          '<div class="wh-row">' +
-            '<label class="wh-l">Per-Event Colors &amp; Templates</label>' +
-            '<div class="wh-desc" style="margin-bottom:.4em">Customize the embed color and message template for each selected event below, or leave a template blank to use the Default Template.</div>' +
-            perEventConfigsHtml(i, d) +
-          '</div>' +
-          '<div class="wh-row">' +
-            '<div class="wh-bar"><label class="wh-l" style="margin:0">Default Template (fallback for any event without a custom template)</label>' +
-              '<button type="button" class="raised emby-button wh-sm" data-act="preset-def" data-i="' + i + '">Load Preset</button></div>' +
-            '<textarea data-i="' + i + '" data-f="template" data-t="text" placeholder="Leave blank for built-in default message">' + esc(d.template) + '</textarea>' +
-          '</div>' +
-          '<details><summary>Available Handlebars variables &amp; helpers</summary>' +
-            '<div class="wh-desc">Variables: {{Username}}, {{NotificationUsername}}, {{UserId}}, {{Name}}, {{ItemType}}, {{ItemId}}, {{Year}}, {{Overview}}, {{SeriesName}}, {{SeasonNumber00}}, {{EpisodeNumber00}}, {{PlaybackPosition}}, {{RunTime}}, {{PlayedToCompletion}}, {{DeviceName}}, {{ClientName}}, {{ServerName}}, {{ServerUrl}}, {{ServerId}}, {{AvatarUrl}}, {{MentionType}}, {{EmbedColor}}, {{EmbedColorHex}}, {{Timestamp}}, {{NotificationType}}, {{Verb}}.<br>' +
-            'Helpers: {{#if_equals ItemType \'Episode\'}}...{{else}}...{{/if_equals}}, {{#if_equals PlayedToCompletion true}}...{{/if_equals}}, {{#if_exist Overview}}...{{/if_exist}}, {{json_encode Overview}}, {{url_encode Name}}.</div>' +
-          '</details>' +
-          '<details><summary>Filters &amp; Throttle</summary>' +
-            '<div class="wh-row"><label class="wh-l">Item Types (none checked = all)</label>' +
-              '<div class="wh-checks">' + ITEM_TYPES.map(function (t) {
-                return '<label><input type="checkbox" data-i="' + i + '" data-f="item_types" data-t="set" data-v="' + t + '"' +
-                  ((d.item_types || []).indexOf(t) >= 0 ? ' checked' : '') + '> ' + t + '</label>';
-              }).join('') + '</div></div>' +
-            '<div class="wh-grid">' +
-              '<div class="wh-row"><label class="wh-l">Only for Users (comma-separated names or IDs)</label>' +
-                '<input type="text" data-i="' + i + '" data-f="user_filter" data-t="list" value="' + esc((d.user_filter || []).join(', ')) + '"></div>' +
-              '<div class="wh-row"><label class="wh-l">Throttle (seconds; 0 = off)</label>' +
-                '<input type="number" min="0" data-i="' + i + '" data-f="throttle_seconds" data-t="num0" value="' + (d.throttle_seconds || 0) + '"></div>' +
+        st +
+        (isOpen ? (
+          '<div class="wh-card-body">' +
+            '<div class="wh-sec">' +
+              '<div class="wh-grid-2">' +
+                '<div class="wh-row"><label class="wh-l">Name</label><input type="text" data-i="' + i + '" data-f="name" data-t="name" value="' + esc(d.name) + '"></div>' +
+                '<div class="wh-row"><label class="wh-l">Type</label><select data-i="' + i + '" data-f="kind" data-t="kind">' +
+                  kindsList.map(function (k) {
+                    return '<option value="' + esc(k[0]) + '"' + (d.kind === k[0] ? ' selected' : '') + '>' + esc(k[1]) + '</option>';
+                  }).join('') +
+                '</select></div>' +
+              '</div>' +
+              connectionFieldsHtml(i, d) +
             '</div>' +
-          '</details>'
-        )) +
+            '<div class="wh-sec">' +
+              '<div class="wh-sec-head">' +
+                '<h4 class="wh-sec-title">Events</h4>' +
+                '<div class="wh-btn-group">' +
+                  '<button type="button" class="wh-btn wh-btn-sm" data-act="ev-playback" data-i="' + i + '">Start + Stop</button>' +
+                  '<button type="button" class="wh-btn wh-btn-sm" data-act="ev-clear" data-i="' + i + '">Clear</button>' +
+                '</div>' +
+              '</div>' +
+              eventChecksHtml(i, d, COMMON_EVENTS) +
+              '<details' + (moreCount ? ' open' : '') + '><summary>More events' + (moreCount ? ' (' + moreCount + ' selected)' : '') + '</summary>' + eventChecksHtml(i, d, MORE_EVENTS) + '</details>' +
+            '</div>' +
+            '<div class="wh-sec">' +
+              '<div class="wh-sec-head">' +
+                '<h4 class="wh-sec-title">Messages, Colors &amp; Live Preview</h4>' +
+                '<select style="width:auto" data-i="' + i + '" data-t="insertvar">' +
+                  '<option value="">+ Insert variable into template...</option>' +
+                  INSERT_VARS.map(function (v) { return '<option value="{{' + v[0] + '}}">' + esc(v[1]) + ' ({{' + v[0] + '}})</option>'; }).join('') +
+                '</select>' +
+              '</div>' +
+              '<div class="wh-editor-split">' +
+                '<div>' +
+                  perEventConfigsHtml(i, d) +
+                  '<details' + (d.template && d.template.trim() ? ' open' : '') + '>' +
+                    '<summary>Default Fallback Template (for events without a custom template)</summary>' +
+                    '<div class="wh-row" style="margin-top:.6em">' +
+                      '<div class="wh-sec-head" style="margin-bottom:.35em"><span class="wh-hint" style="margin:0">Leave blank for built-in message</span>' +
+                        '<button type="button" class="wh-btn wh-btn-sm" data-act="preset-def" data-i="' + i + '">Load Preset</button></div>' +
+                      '<textarea data-i="' + i + '" data-f="template" data-t="text" placeholder="Leave blank for built-in default message">' + esc(d.template) + '</textarea>' +
+                    '</div>' +
+                  '</details>' +
+                  '<details><summary>Handlebars syntax guide</summary>' +
+                    '<div class="wh-hint">Conditionals: <code>{{#if_equals ItemType \'Episode\'}}...{{else}}...{{/if_equals}}</code>, <code>{{#if_equals PlayedToCompletion true}}...{{/if_equals}}</code>, <code>{{#if_exist Overview}}...{{/if_exist}}</code>.<br>' +
+                    'Helpers: <code>{{json_encode Overview}}</code>, <code>{{url_encode Name}}</code>.</div>' +
+                  '</details>' +
+                '</div>' +
+                '<div class="wh-preview-card">' +
+                  '<div class="wh-sec-head" style="margin-bottom:.35em">' +
+                    '<strong>Live Preview</strong>' +
+                    '<select style="width:auto;padding:.3em .5em" data-i="' + i + '" data-t="preview">' +
+                      [['ep_start', 'Episode \u2022 Start'], ['mv_start', 'Movie \u2022 Start'], ['ep_stop_done', 'Episode \u2022 Completed'], ['ep_stop', 'Episode \u2022 Stopped']].map(function (o) {
+                        return '<option value="' + o[0] + '"' + (sampleMode === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
+                      }).join('') +
+                    '</select>' +
+                  '</div>' +
+                  '<div data-role="preview-' + i + '">' + renderPreviewHtml(i) + '</div>' +
+                '</div>' +
+              '</div>' +
+            '</div>' +
+            '<div class="wh-sec">' +
+              '<details><summary>Filters &amp; Cooldown (optional)</summary>' +
+                '<div class="wh-row" style="margin-top:.65em"><label class="wh-l">Item Types (none checked = all)</label>' +
+                  '<div class="wh-checks">' + ITEM_TYPES.map(function (t) {
+                    return '<label><input type="checkbox" data-i="' + i + '" data-f="item_types" data-t="set" data-v="' + t + '"' +
+                      ((d.item_types || []).indexOf(t) >= 0 ? ' checked' : '') + '> ' + t + '</label>';
+                  }).join('') + '</div></div>' +
+                '<div class="wh-grid-2">' +
+                  '<div class="wh-row"><label class="wh-l">Only for Users (comma-separated)</label>' +
+                    '<input type="text" data-i="' + i + '" data-f="user_filter" data-t="list" placeholder="alice, bob" value="' + esc((d.user_filter || []).join(', ')) + '"></div>' +
+                  '<div class="wh-row"><label class="wh-l">Cooldown (seconds; 0 = off)</label>' +
+                    '<input type="number" min="0" data-i="' + i + '" data-f="throttle_seconds" data-t="num0" value="' + (d.throttle_seconds || 0) + '"></div>' +
+                '</div>' +
+              '</details>' +
+            '</div>' +
+          '</div>'
+        ) : '') +
         '</div>';
     }).join('');
 
-    page.querySelector('#wh-list').innerHTML = html || '<p class="wh-desc">No destinations configured yet. Click Add Discord, Add Telegram, or Add Generic HTTP below.</p>';
+    page.querySelector('#wh-list').innerHTML = html ||
+      '<div class="wh-panel" style="text-align:center;padding:1.8em">No destinations configured yet. Click <strong>+ Discord</strong>, <strong>+ Telegram</strong>, or <strong>+ Generic HTTP</strong> above to add one.</div>';
+  }
+
+  function statusMsgHtml(i) {
+    var st = ui.status[i];
+    if (!st) { return ''; }
+    return '<div class="wh-status ' + (st.ok ? 'ok' : 'err') + '">' + esc(st.text) + '</div>';
   }
 
   function syncField(el) {
-    if (el.id === 'wh-server-name') { cfg.server_name = el.value; return; }
-    if (el.id === 'wh-server-url') { cfg.server_url = el.value; return; }
-    if (el.id === 'wh-api-key') { cfg.api_key = el.value; return; }
+    if (el.id === 'wh-server-name') { cfg.server_name = el.value; setDirty(true); return; }
+    if (el.id === 'wh-server-url') { cfg.server_url = el.value; setDirty(true); return; }
+    if (el.id === 'wh-api-key') { cfg.api_key = el.value; setDirty(true); return; }
     var i = el.getAttribute('data-i'), f = el.getAttribute('data-f'), t = el.getAttribute('data-t');
     if (i === null || !t) { return; }
     i = +i;
+    if (t === 'preview') { ui.previewSample[i] = el.value; updatePreview(i); return; }
+    if (t === 'insertvar') {
+      if (el.value) { insertTag(i, el.value); el.value = ''; }
+      return;
+    }
     var d = cfg.destinations[i];
     if (!d) { return; }
 
+    setDirty(true);
     if (t === 'evcolorpick' || t === 'evcolortext') {
       var ev = el.getAttribute('data-ev');
       d.embed_colors = d.embed_colors || {};
@@ -536,12 +1061,14 @@
         var pck = page.querySelector('input[data-t="evcolorpick"][data-i="' + i + '"][data-ev="' + ev + '"]');
         if (pck && el.value.trim()) { pck.value = toHexColor(el.value, pck.value); }
       }
+      updatePreview(i);
       return;
     }
     if (t === 'colorpick') {
       d[f] = el.value;
       var pair = page.querySelector('input[type="text"][data-i="' + i + '"][data-f="embed_color"]');
       if (pair) { pair.value = el.value; }
+      updatePreview(i);
       return;
     }
     if (t === 'tplmap') {
@@ -549,12 +1076,18 @@
       d.templates = d.templates || {};
       if (el.value.trim()) { d.templates[tev] = el.value; }
       else { delete d.templates[tev]; }
+      updatePreview(i);
       return;
     }
-    if (t === 'bool') { d[f] = el.checked; if (f === 'enabled') { render(); } }
-    else if (t === 'num0') { d[f] = Math.max(0, parseInt(el.value || '0', 10) || 0); }
-    else if (t === 'list') { d[f] = el.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean); }
-    else if (t === 'headers') {
+    if (t === 'bool') {
+      d[f] = el.checked;
+      if (f === 'enabled') { render(); }
+      else { updatePreview(i); }
+    } else if (t === 'num0') {
+      d[f] = Math.max(0, parseInt(el.value || '0', 10) || 0);
+    } else if (t === 'list') {
+      d[f] = el.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+    } else if (t === 'headers') {
       d[f] = el.value.split('\n').map(function (l) {
         var p = l.indexOf(':');
         return p < 0 ? null : { key: l.slice(0, p).trim(), value: l.slice(p + 1).trim() };
@@ -578,7 +1111,23 @@
         var cp = page.querySelector('input[type="color"][data-i="' + i + '"][data-f="embed_color"]');
         if (cp && el.value.trim()) { cp.value = toHexColor(el.value, cp.value); }
       }
+      updatePreview(i);
     }
+  }
+
+  function insertTag(i, tag) {
+    var target = ui.lastFocus[i];
+    if (!target || !page.contains(target)) {
+      target = page.querySelector('textarea[data-i="' + i + '"][data-t="tplmap"]')
+        || page.querySelector('textarea[data-i="' + i + '"][data-f="template"]');
+    }
+    if (!target) { return; }
+    var start = target.selectionStart || 0, end = target.selectionEnd || 0;
+    var val = target.value;
+    target.value = val.slice(0, start) + tag + val.slice(end);
+    target.focus();
+    target.selectionStart = target.selectionEnd = start + tag.length;
+    syncField(target);
   }
 
   function presetFor(kind, ev) {
@@ -589,7 +1138,7 @@
 
   function testDest(i, ev) {
     ev = ev || ((cfg.destinations[i].notification_types || [])[0] || 'PlaybackStart');
-    statusMsg[i] = { ok: true, text: 'Sending test (' + ev + ')...' };
+    ui.status[i] = { ok: true, text: 'Sending test (' + ev + ')...' };
     render();
     ApiClient.fetch({
       url: ApiClient.getUrl('Plugins/' + PLUGIN_ID + '/web/test?event=' + encodeURIComponent(ev)),
@@ -598,12 +1147,12 @@
       contentType: 'application/json',
       dataType: 'json'
     }).then(function (r) {
-      statusMsg[i] = (r && r.ok)
-        ? { ok: true, text: 'Test sent (' + (r.event || ev) + ').' }
+      ui.status[i] = (r && r.ok)
+        ? { ok: true, text: 'Test (' + (r.event || ev) + ') sent successfully.' }
         : { ok: false, text: 'Test failed: ' + ((r && r.error) || 'unknown error') };
       render();
     }).catch(function () {
-      statusMsg[i] = { ok: false, text: 'Test request failed. Ensure the plugin is enabled.' };
+      ui.status[i] = { ok: false, text: 'Test request failed. Ensure the plugin is enabled.' };
       render();
     });
   }
@@ -626,6 +1175,7 @@
     Dashboard.showLoadingMsg();
     ApiClient.updatePluginConfiguration(PLUGIN_ID, cfg).then(function (r) {
       return syncState(cfg).then(function () {
+        setDirty(false);
         var m = page.querySelector('#wh-save-msg');
         if (m) { m.textContent = 'Saved at ' + new Date().toLocaleTimeString(); }
         Dashboard.processPluginConfigurationUpdateResult(r);
@@ -633,56 +1183,77 @@
     });
   }
 
+  page.addEventListener('focusin', function (e) {
+    if (e.target && e.target.tagName === 'TEXTAREA' && e.target.getAttribute('data-i') !== null) {
+      var t = e.target.getAttribute('data-t');
+      if (t === 'tplmap' || e.target.getAttribute('data-f') === 'template') {
+        ui.lastFocus[+e.target.getAttribute('data-i')] = e.target;
+      }
+    }
+  });
+
   page.addEventListener('input', function (e) {
     var t = e.target.getAttribute && e.target.getAttribute('data-t');
     if (e.target.id === 'wh-server-name' || e.target.id === 'wh-server-url' || e.target.id === 'wh-api-key' ||
-        (t && t !== 'kind' && t !== 'set' && t !== 'bool')) {
+        (t && t !== 'kind' && t !== 'set' && t !== 'bool' && t !== 'preview' && t !== 'insertvar')) {
       syncField(e.target);
     }
   });
   page.addEventListener('change', function (e) { syncField(e.target); });
+
   page.addEventListener('click', function (e) {
     var btn = e.target.closest ? e.target.closest('[data-act]') : e.target;
     var act = btn && btn.getAttribute && btn.getAttribute('data-act');
     if (!act) { return; }
     var i = +btn.getAttribute('data-i'), d = cfg.destinations[i];
-    if (act === 'toggle') { collapsed[i] = !collapsed[i]; render(); }
-    else if (act === 'del') { cfg.destinations.splice(i, 1); delete statusMsg[i]; render(); }
+    if (act === 'toggle') { ui.open[i] = (ui.open[i] === false); render(); }
+    else if (act === 'del') { cfg.destinations.splice(i, 1); delete ui.status[i]; setDirty(true); render(); }
     else if (act === 'dup') {
       var copy = JSON.parse(JSON.stringify(d));
-      copy.name = (copy.name || 'Destination') + ' (Copy)';
+      copy.name = (copy.name || 'Webhook') + ' (Copy)';
       cfg.destinations.splice(i + 1, 0, copy);
+      ui.open[i + 1] = true;
+      setDirty(true);
       render();
     } else if (act === 'test') { testDest(i, btn.getAttribute('data-ev')); }
     else if (act === 'preset-def') {
       d.template = presetFor(d.kind, 'PlaybackStart');
       if (d.kind === 'telegram' && !d.parse_mode) { d.parse_mode = 'HTML'; }
+      setDirty(true);
       render();
     } else if (act === 'preset-ev') {
       var pev = btn.getAttribute('data-ev');
       d.templates = d.templates || {};
       d.templates[pev] = presetFor(d.kind, pev);
       if (d.kind === 'telegram' && !d.parse_mode) { d.parse_mode = 'HTML'; }
+      setDirty(true);
       render();
     } else if (act === 'clear-ev-tpl') {
       var cev = btn.getAttribute('data-ev');
       if (d.templates) { delete d.templates[cev]; }
+      setDirty(true);
       render();
     } else if (act === 'clear-ev-color') {
       var ccev = btn.getAttribute('data-ev');
       if (d.embed_colors) { delete d.embed_colors[ccev]; }
+      setDirty(true);
       render();
     } else if (act === 'ev-playback') {
       d.notification_types = ['PlaybackStart', 'PlaybackStop'];
+      setDirty(true);
       render();
     } else if (act === 'ev-clear') {
       d.notification_types = [];
+      setDirty(true);
       render();
     }
   });
 
   function add(kind) {
+    var idx = cfg.destinations.length;
     cfg.destinations.push(newDest(kind));
+    ui.open[idx] = true;
+    setDirty(true);
     render();
   }
 
@@ -696,7 +1267,11 @@
     ApiClient.getPluginConfiguration(PLUGIN_ID).then(function (c) {
       cfg = c || cfg;
       cfg.destinations = cfg.destinations || [];
-      if (cfg.destinations.length || cfg.server_name || cfg.server_url) { syncState(cfg); }
+      cfg.destinations.forEach(function (_, idx) {
+        if (ui.open[idx] === undefined) { ui.open[idx] = (cfg.destinations.length <= 2); }
+      });
+      if (cfg.destinations.length || cfg.server_name || cfg.server_url || cfg.api_key) { syncState(cfg); }
+      setDirty(false);
       render();
       Dashboard.hideLoadingMsg();
     });
