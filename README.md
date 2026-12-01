@@ -1,10 +1,68 @@
-# Ferrofin Webhook
+# Ferrofin Webhook Plugin
 
-A sandboxed WASM replacement for `jellyfin-plugin-webhook` for the Ferrofin media server, built on the `ferrofin-plugin-template` (`ferrofin:plugin@0.5.0`).
+A sandboxed WebAssembly (`wasm32-wasip2`) notification plugin for the [Ferrofin](https://github.com/mangoleaf/ferrofin) media server, built against `ferrofin:plugin@0.5.0`.
 
-## Build & Test
+Send playback, library, user, and server notifications to **Discord**, **Telegram**, **Slack**, **ntfy**, **Gotify**, **Pushover**, **Pushbullet**, or any **Generic HTTP** webhook — with per-event colors, custom Handlebars templates, and an interactive Live Preview in the Ferrofin dashboard.
 
-Requires [rustup](https://rustup.rs/). `rust-toolchain.toml` pins the Rust channel and automatically installs the `wasm32-wasip2` target on first build.
+## Features
+
+- **8 Notification Services**:
+  - **Discord**: Full JSON embed payloads or plain text (auto-wrapped in an embed), per-event embed colors, `@everyone`/`@here` mentions, custom bot username/avatar, and automatic URL/color cleanup.
+  - **Telegram**: Bot API `sendMessage` with `Plain text`, `HTML`, `Markdown`, or `MarkdownV2` formatting.
+  - **Slack**: Webhook payloads with optional per-event colored attachments, bot username/icon, and `mrkdwn` support.
+  - **ntfy**, **Gotify**, **Pushover**, **Pushbullet**, and **Generic HTTP** (custom headers, raw JSON body, or send-all-properties mode).
+- **Per-Event Colors & Templates**: Configure separate embed colors and Handlebars templates for each notification type (`PlaybackStart`, `PlaybackStop`, `ItemAdded`, etc.) or fall back to a default template.
+- **Dashboard Live Preview**: Real-time visual preview in **Settings** with Discord Markdown rendering, sanitized Telegram HTML preview, Slack `mrkdwn` preview, and push card previews.
+- **Automatic Metadata Enrichment (No API Key Needed)**:
+  - Parses `SeasonNumber` / `EpisodeNumber` (`S01E02`, `1x02`) from media file paths when omitted by the host projection.
+  - Automatically fetches `Overview` from **TVMaze** (for series/episodes) and **Wikipedia** (for movies), cached in plugin state.
+- **Public + Local URLs**: Configure `Server URL` for public/artwork URLs (`{{ServerUrl}}`) and `Local URL` for clickable redirect links (`{{LocalUrl}}`).
+
+## Installation
+
+### Option 1: Ferrofin Plugin Repository (Recommended)
+
+1. In Ferrofin, open **Dashboard → Plugins → Repositories** and add:
+   ```text
+   https://media-servers.github.io/ferrofin-plugin-webhook/manifest.json
+   ```
+2. Open **Dashboard → Plugins → Catalog**, select **Webhook**, and click **Install**.
+3. Restart Ferrofin, then enable and configure **Webhook** under **Dashboard → Plugins**.
+
+### Option 2: Manual Install
+
+1. Download `ferrofin_plugin_webhook.wasm` from [Releases](https://github.com/media-servers/ferrofin-plugin-webhook/releases) (or build from source with `./build.sh`).
+2. Copy it into `{ferrofin_data_dir}/plugins/` named by the plugin GUID so Catalog updates continue to work:
+   ```sh
+   cp dist/ferrofin_plugin_webhook.wasm {ferrofin_data_dir}/plugins/228e29dd-d211-401c-ab76-372c81280e25.wasm
+   ```
+3. Restart Ferrofin and enable **Webhook** under **Dashboard → Plugins**.
+
+## Configuration
+
+Open **Dashboard → Plugins → Webhook → Settings**:
+
+- **Server Name** (`{{ServerName}}`): Display name used in embed footers and messages.
+- **Server URL** (`{{ServerUrl}}`): Base URL (no trailing slash) used for artwork/avatar image URLs.
+- **Local URL** (`{{LocalUrl}}` / `{{LinkUrl}}`): Base URL used for clickable links in messages (falls back to `Server URL` when left blank).
+- **Destinations**: Add one or more Discord, Telegram, Generic HTTP, Slack, ntfy, Gotify, Pushover, or Pushbullet destinations, pick events, customize per-event colors/templates, and click **Send Test** (no save required) or **Save Settings**.
+
+### Handlebars Templates
+
+- **Escaping modes**:
+  - **JSON templates** (Discord/Slack/Generic templates starting with `{` or `[`): `{{Var}}` and `{{{Var}}}` are automatically JSON-string-escaped so quotes and newlines in titles or `Overview` always produce valid JSON.
+  - **Telegram `HTML` mode**: `{{Var}}` HTML-escapes while `{{{Var}}}` inserts raw text.
+  - **Plain-text / Markdown modes**: variables are rendered without HTML entity escaping.
+- **Conditionals & Helpers**:
+  - `{{#if_equals A B}}...{{else}}...{{/if_equals}}`, `{{#if_not_equals A B}}...{{/if_not_equals}}`, `{{#if_exist Var}}...{{/if_exist}}`, `{{#if Var}}...{{/if}}`, `{{#unless Var}}...{{/unless}}`, `{{else if_equals ...}}`
+  - Unquoted literals (`true`, `false`, numbers), whitespace control (`{{~ ... ~}}`), and comments (`{{!-- ... --}}`)
+  - Helpers: `{{url_encode X}}`, `{{json_encode X}}`, `{{html_encode X}}`, `{{link_to Url Text}}`
+- **Common Variables**:
+  `NotificationType`, `Verb`, `Username`, `NotificationUsername`, `UserId`, `Name`, `ItemType`, `ItemId`, `Year`, `Overview`, `SeriesName`, `SeasonNumber`, `SeasonNumber00`, `EpisodeNumber`, `EpisodeNumber00`, `PlaybackPosition`, `RunTime`, `PlayedToCompletion`, `DeviceName`, `ClientName`, `ServerName`, `ServerUrl`, `LocalUrl`, `ServerId`, `AvatarUrl`, `MentionType`, `EmbedColor`, `EmbedColorHex`, `Timestamp`.
+
+## Development & Building
+
+Requires [rustup](https://rustup.rs/). `rust-toolchain.toml` pins the Rust toolchain and `wasm32-wasip2` target.
 
 ```sh
 # Run unit tests on your host target
@@ -14,40 +72,15 @@ cargo test --target x86_64-unknown-linux-gnu   # or x86_64-pc-windows-msvc
 ./build.sh
 ```
 
-### Manual install (dev / air-gapped)
+### Releasing
 
-1. Copy `dist/ferrofin_plugin_webhook.wasm` into `{ferrofin_data_dir}/plugins/`.
-2. Restart the Ferrofin server.
-3. Enable and configure under **Dashboard → Plugins → Webhook**.
+1. Bump `version` in `Cargo.toml` (semver `MAJOR.MINOR.PATCH`) and merge/push to `main`.
+2. `.github/workflows/release.yml` automatically builds `dist/ferrofin_plugin_webhook.wasm`, creates a `vX.Y.Z` GitHub Release, regenerates `site/manifest.json` via `scripts/gen-manifest.sh`, and deploys it to `gh-pages`.
 
-### Release & repository install
+## Security & Sandbox
 
-Bump `version` in `Cargo.toml` (semver `MAJOR.MINOR.PATCH`) and merge to `main`. The GitHub Actions release workflow builds the `.wasm`, publishes a `vX.Y.Z` GitHub Release, regenerates `site/manifest.json`, and deploys it to `gh-pages`:
-
-```text
-https://<owner>.github.io/<repo>/manifest.json
-```
-
-Identity (`guid`, `name`, `description`) and `egress` live in `[package.metadata.ferrofin]` inside `Cargo.toml` and are compiled into `src/lib.rs` via `build.rs`, keeping the runtime descriptor aligned with `manifest.json`.
-
-## Configuration (Dashboard → Plugins → Webhook → Settings)
-
-Focused release support for **Discord**, **Telegram**, and **Generic HTTP** webhooks (additional legacy backends remain supported in `src/lib.rs` if present in existing configs):
-
-- **Discord**: Accepts either a full Discord webhook JSON payload (with `embeds`, `author`, `thumbnail`, `footer`, `color`, etc.) or plain text (auto-wrapped in an embed). String/hex `color` values are coerced to Discord integer colors and empty/non-HTTP URL fields are omitted automatically.
-- **Telegram**: Sends via Bot API `sendMessage` with configurable `parse_mode` (`Plain text`, `HTML`, `Markdown`, `MarkdownV2`).
-- **Generic HTTP**: Sends custom JSON or plain-text bodies with configurable headers, or `send_all_properties` JSON.
-- **Per-event templates**: Set a default Handlebars template and optionally override per event (e.g., separate templates for `PlaybackStart` and `PlaybackStop`).
-
-### Handlebars support
-
-- `{{Var}}` / `{{{Var}}}` — JSON-escaped automatically inside JSON templates (`Discord` / `Generic` payloads starting with `{` or `[`), HTML-escaped when Telegram `parse_mode` is `HTML`, and raw in plain-text mode.
-- Blocks & helpers: `{{#if_equals a b}}`, `{{#if_not_equals a b}}`, `{{#if_exist a}}`, `{{#if a}}`, `{{#unless a}}`, `{{else if ...}}`, unquoted `true`/`false`/numbers, `{{~ ... ~}}` whitespace control, `{{!-- ... --}}` comments, `url_encode`, `json_encode`, `html_encode`, `link_to`.
-- Common variables: `NotificationType`, `Verb`, `Username`, `NotificationUsername`, `UserId`, `Name`, `ItemType`, `ItemId`, `Year`, `Overview`, `SeriesName`, `SeasonNumber00`, `EpisodeNumber00`, `PlaybackPosition`, `RunTime`, `PlayedToCompletion`, `DeviceName`, `ClientName`, `ServerName`, `ServerUrl`, `ServerId`, `AvatarUrl`, `MentionType`, `EmbedColor`, `Timestamp`.
-
-## Security notes
-
-- `declared_egress` uses `["*"]` from `Cargo.toml` for user-configured webhook URLs (the host logs a warning at load). Build with `--features strict-egress` to restrict egress to hosted services only.
-- LAN/private webhook targets require `FERROFIN_WASM_PRIVATE_HTTP_ALLOW` on the Ferrofin server.
-- `POST /Plugins/{id}/web/test` is in the anonymous-reachable plugin URL space and enforces `req.is_admin`.
-- `web_transforms()` is empty: nothing is injected into users' browsers.
+- Runs inside Ferrofin's WASM sandbox with **no filesystem** and **no raw sockets**; all outbound requests go through `host::http_fetch`.
+- `declared_egress` uses `["*"]` from `Cargo.toml` because webhook URLs are user-configured (build with `--features strict-egress` to pin hosted providers only).
+- Private/LAN webhook targets (such as local Gotify, ntfy, or self-hosted endpoints) require `FERROFIN_WASM_PRIVATE_HTTP_ALLOW` on the Ferrofin server.
+- Plugin web routes (`/Plugins/{id}/web/test` and `/web/sync`) enforce `req.is_admin`.
+- `web_transforms()` returns an empty list (no JavaScript is injected into user playback sessions).

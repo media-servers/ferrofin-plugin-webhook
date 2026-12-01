@@ -15,6 +15,9 @@ jobs:
       # No toolchain action needed: the runner's rustup reads
       # rust-toolchain.toml and auto-installs the pinned channel + the
       # wasm32-wasip2 target on the first cargo invocation.
+      - run: |
+          rustup target add x86_64-unknown-linux-gnu
+          cargo test --target x86_64-unknown-linux-gnu
       - run: ./build.sh
       # Make the built component downloadable from the run (handy for testing
       # a branch before you cut a release).
