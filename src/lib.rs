@@ -90,7 +90,7 @@ fn now_secs() -> i64 {
 struct Config {
     server_name: String,
     server_url: String,
-    api_key: String,
+    local_url: String,
     destinations: Vec<Destination>,
 }
 
@@ -195,7 +195,7 @@ fn load_config() -> Config {
         if !c.destinations.is_empty()
             || !c.server_name.is_empty()
             || !c.server_url.is_empty()
-            || !c.api_key.is_empty()
+            || !c.local_url.is_empty()
         {
             state_set(CONFIG_STATE_KEY, Some(raw.as_bytes()));
             return c;
@@ -307,98 +307,215 @@ fn norm_id(s: &str) -> String {
     s.replace('-', "").to_ascii_lowercase()
 }
 
-fn fetch_item_dto(base: &str, api_key: &str, item_id: &str, user_id: Option<&str>) -> Option<Value> {
-    let uid = user_id.map(str::trim).filter(|u| !u.is_empty());
-    let url = match uid {
-        Some(u) => format!("{base}/Users/{u}/Items/{item_id}"),
-        None => format!("{base}/Items?ids={item_id}&fields=Overview,Taglines,ProviderIds"),
-    };
-    let auth_header = format!(
-        "MediaBrowser Token=\"{}\", Client=\"Ferrofin Webhook\", Device=\"Server\", DeviceId=\"ferrofin-webhook\", Version=\"{}\"",
-        api_key.replace('"', ""),
-        env!("CARGO_PKG_VERSION")
-    );
-    let resp = match fetch(HttpRequest {
+fn strip_html_tags(s: &str) -> String {
+    let mut out = String::with_capacity(s.len());
+    let mut in_tag = false;
+    for c in s.chars() {
+        match c {
+            '<' => in_tag = true,
+            '>' => in_tag = false,
+            _ if !in_tag => out.push(c),
+            _ => {}
+        }
+    }
+    out.replace("&amp;", "&")
+        .replace("&quot;", "\"")
+        .replace("&#39;", "'")
+        .replace("&#x27;", "'")
+        .replace("&lt;", "<")
+        .replace("&gt;", ">")
+        .replace("&nbsp;", " ")
+        .trim()
+        .to_string()
+}
+
+/// Parses `S01E02`, `s1e2`, `S01.E02`, or `1x02` from a media file path.
+fn parse_season_episode_from_path(path: &str) -> Option<(u32, u32)> {
+    let bytes = path.as_bytes();
+    let len = bytes.len();
+    for i in 0..len {
+        if matches!(bytes[i], b'S' | b's') {
+            let mut j = i + 1;
+            let s_start = j;
+            while j < len && bytes[j].is_ascii_digit() {
+                j += 1;
+            }
+            if j > s_start && j - s_start <= 3 {
+                if j < len && matches!(bytes[j], b'.' | b'_' | b'-' | b' ') {
+                    j += 1;
+                }
+                if j < len && matches!(bytes[j], b'E' | b'e') {
+                    j += 1;
+                    let e_start = j;
+                    while j < len && bytes[j].is_ascii_digit() {
+                        j += 1;
+                    }
+                    if j > e_start && j - e_start <= 4 {
+                        if let (Ok(s), Ok(e)) = (
+                            path[s_start..s_start + (s_start..j).len().min(3)].trim_end_matches(|c: char| !c.is_ascii_digit()).parse::<u32>(),
+                            path[e_start..j].parse::<u32>(),
+                        ) {
+                            return Some((s, e));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    // Fallback: `1x02`
+    for i in 0..len {
+        if matches!(bytes[i], b'x' | b'X') && i > 0 && i + 1 < len {
+            if bytes[i - 1].is_ascii_digit() && bytes[i + 1].is_ascii_digit() {
+                let mut s_start = i;
+                while s_start > 0 && bytes[s_start - 1].is_ascii_digit() {
+                    s_start -= 1;
+                }
+                let mut e_end = i + 1;
+                while e_end < len && bytes[e_end].is_ascii_digit() {
+                    e_end += 1;
+                }
+                if i - s_start <= 3 && e_end - (i + 1) <= 4 {
+                    if let (Ok(s), Ok(e)) = (path[s_start..i].parse::<u32>(), path[i + 1..e_end].parse::<u32>()) {
+                        return Some((s, e));
+                    }
+                }
+            }
+        }
+    }
+    None
+}
+
+fn fetch_json_url(url: &str) -> Option<Value> {
+    let resp = fetch(HttpRequest {
         method: "GET".into(),
-        url: url.clone(),
+        url: url.to_string(),
         headers: vec![
-            ("Authorization".into(), auth_header),
+            ("User-Agent".into(), concat!("ferrofin-webhook/", env!("CARGO_PKG_VERSION")).into()),
             ("Accept".into(), "application/json".into()),
         ],
         body: None,
-    }) {
-        Ok(r) => r,
-        Err(e) => {
-            log(LogLevel::Warn, &format!("webhook: item API fetch failed for {url}: {e}"));
-            return None;
-        }
-    };
+    })
+    .ok()?;
     if resp.status >= 400 {
-        log(LogLevel::Warn, &format!("webhook: item API lookup HTTP {} for {url}", resp.status));
         return None;
     }
-    let parsed: Value = serde_json::from_slice(&resp.body).ok()?;
-    if uid.is_some() {
-        Some(parsed)
-    } else {
-        parsed.get("Items").and_then(Value::as_array).and_then(|a| a.first().cloned())
-    }
+    serde_json::from_slice::<Value>(&resp.body).ok()
 }
 
-fn apply_dto_fields(v: &mut Vars, dto: &Value) {
-    let Some(obj) = dto.as_object() else { return };
-    let str_field = |k: &str| obj.get(k).and_then(Value::as_str).map(str::to_string);
-    let num_field = |k: &str| obj.get(k).and_then(|x| x.as_i64().map(|n| n.to_string()));
-
-    if let Some(s) = str_field("Name") { set_default(v, "Name", s); }
-    if let Some(s) = str_field("Type") { set_default(v, "ItemType", s); }
-    if let Some(s) = str_field("Overview") { set_default(v, "Overview", s); }
-    if let Some(s) = str_field("SeriesName") { set_default(v, "SeriesName", s); }
-    if let Some(s) = str_field("SeriesId") { set_default(v, "SeriesId", s); }
-    if let Some(s) = str_field("SeasonName") { set_default(v, "SeasonName", s); }
-    if let Some(s) = str_field("Album") { set_default(v, "Album", s); }
-    if let Some(s) = str_field("AlbumArtist") { set_default(v, "Artist", s); }
-    if let Some(s) = str_field("PremiereDate") { set_default(v, "PremiereDate", s); }
-    if let Some(s) = num_field("ProductionYear") { set_default(v, "Year", s); }
-    if let Some(s) = num_field("ParentIndexNumber") { set_default(v, "SeasonNumber", s); }
-    if let Some(s) = num_field("IndexNumber") { set_default(v, "EpisodeNumber", s); }
-    if let Some(s) = num_field("IndexNumberEnd") { set_default(v, "EpisodeNumberEnd", s); }
-    if let Some(s) = num_field("RunTimeTicks") { set_default(v, "RunTimeTicks", s); }
-    if let Some(t) = obj
-        .get("Taglines")
-        .and_then(Value::as_array)
-        .and_then(|a| a.first())
-        .and_then(Value::as_str)
-    {
-        set_default(v, "Tagline", t.to_string());
+/// Fetches Overview (and episode summary/year) from public no-key metadata APIs
+/// (TVMaze for shows/episodes, Wikipedia for movies), cached per item_id in plugin state.
+fn enrich_public_metadata(v: &mut Vars, item_id: &str, nt: &str) {
+    if v.get("Overview").is_some_and(|s| !s.trim().is_empty()) {
+        return;
     }
-    if let Some(pids) = obj.get("ProviderIds").and_then(Value::as_object) {
-        for (k, val) in pids {
-            if let Some(s) = val.as_str() {
-                set_default(v, &format!("Provider_{}", k.to_ascii_lowercase()), s.to_string());
+    let cache_key = truncate(&format!("ov:{item_id}"), 200);
+    if !item_id.is_empty() {
+        if let Some(bytes) = state_get(&cache_key) {
+            if let Ok(ov) = std::str::from_utf8(&bytes) {
+                if !ov.trim().is_empty() {
+                    set_default(v, "Overview", ov.to_string());
+                }
+                return;
             }
         }
     }
-}
-
-/// Optional enrichment via Ferrofin's HTTP API when `server_url` and `api_key` are configured
-/// (needed for fields `query-items` omits: Overview, Tagline, SeasonNumber, EpisodeNumber, ProviderIds).
-fn enrich_from_api(cfg: &Config, v: &mut Vars, item_id: &str, user_id: Option<&str>) {
-    let base = cfg.server_url.trim().trim_end_matches('/');
-    let key = cfg.api_key.trim();
-    if key.is_empty() || (!base.starts_with("http://") && !base.starts_with("https://")) {
+    // Avoid outbound lookups on high-frequency PlaybackProgress if not yet cached.
+    if nt == "PlaybackProgress" {
         return;
     }
-    let Some(dto) = fetch_item_dto(base, key, item_id, user_id) else { return };
-    apply_dto_fields(v, &dto);
-    // If an episode has no overview of its own, fall back to its series overview.
-    if v.get("Overview").is_none_or(|s| s.trim().is_empty()) {
-        if let Some(series_id) = v.get("SeriesId").cloned().filter(|s| !s.is_empty()) {
-            if let Some(series_dto) = fetch_item_dto(base, key, &series_id, user_id) {
-                if let Some(ov) = series_dto.get("Overview").and_then(Value::as_str) {
-                    set_default(v, "Overview", ov.to_string());
+
+    let item_type = v.get("ItemType").map(String::as_str).unwrap_or("");
+    let series_name = v.get("SeriesName").map(String::as_str).unwrap_or("").trim().to_string();
+    let name = v.get("Name").map(String::as_str).unwrap_or("").trim().to_string();
+    let year = v.get("Year").map(String::as_str).unwrap_or("").trim().to_string();
+
+    let mut found_ov = String::new();
+
+    if item_type.eq_ignore_ascii_case("Episode")
+        || item_type.eq_ignore_ascii_case("Series")
+        || !series_name.is_empty()
+    {
+        let query_show = if !series_name.is_empty() { series_name.clone() } else { name.clone() };
+        if !query_show.is_empty() {
+            let url = format!(
+                "https://api.tvmaze.com/singlesearch/shows?q={}&embed=episodes",
+                template::url_encode(&query_show)
+            );
+            if let Some(show) = fetch_json_url(&url) {
+                if let Some(prem) = show.get("premiered").and_then(Value::as_str) {
+                    if prem.len() >= 4 {
+                        set_default(v, "Year", prem[..4].to_string());
+                    }
+                }
+                let s_num = v.get("SeasonNumber").and_then(|s| s.parse::<i64>().ok());
+                let e_num = v.get("EpisodeNumber").and_then(|s| s.parse::<i64>().ok());
+                if let Some(eps) = show
+                    .get("_embedded")
+                    .and_then(|e| e.get("episodes"))
+                    .and_then(Value::as_array)
+                {
+                    let matched = eps.iter().find(|ep| {
+                        if let (Some(sn), Some(en)) = (s_num, e_num) {
+                            ep.get("season").and_then(Value::as_i64) == Some(sn)
+                                && ep.get("number").and_then(Value::as_i64) == Some(en)
+                        } else if !name.is_empty() {
+                            ep.get("name")
+                                .and_then(Value::as_str)
+                                .is_some_and(|n| n.eq_ignore_ascii_case(&name))
+                        } else {
+                            false
+                        }
+                    });
+                    if let Some(ep) = matched {
+                        if let Some(sn) = ep.get("season").and_then(Value::as_i64) {
+                            set_default(v, "SeasonNumber", sn.to_string());
+                        }
+                        if let Some(en) = ep.get("number").and_then(Value::as_i64) {
+                            set_default(v, "EpisodeNumber", en.to_string());
+                        }
+                        if let Some(sum) = ep.get("summary").and_then(Value::as_str) {
+                            found_ov = strip_html_tags(sum);
+                        }
+                    }
+                }
+                if found_ov.is_empty() {
+                    if let Some(sum) = show.get("summary").and_then(Value::as_str) {
+                        found_ov = strip_html_tags(sum);
+                    }
                 }
             }
+        }
+    } else if !name.is_empty() && matches!(item_type, "Movie" | "Video" | "") {
+        let q = if year.is_empty() {
+            format!("{name} film")
+        } else {
+            format!("{name} {year} film")
+        };
+        let url = format!(
+            "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch={}&gsrlimit=1&prop=extracts&exintro=1&explaintext=1&exsentences=2&format=json",
+            template::url_encode(&q)
+        );
+        if let Some(data) = fetch_json_url(&url) {
+            if let Some(pages) = data
+                .get("query")
+                .and_then(|q| q.get("pages"))
+                .and_then(Value::as_object)
+            {
+                if let Some(ext) = pages
+                    .values()
+                    .filter_map(|p| p.get("extract").and_then(Value::as_str))
+                    .find(|s| !s.trim().is_empty())
+                {
+                    found_ov = ext.trim().to_string();
+                }
+            }
+        }
+    }
+
+    if !found_ov.is_empty() {
+        set_default(v, "Overview", found_ov.clone());
+        if !item_id.is_empty() {
+            state_set(&cache_key, Some(found_ov.as_bytes()));
         }
     }
 }
@@ -451,6 +568,12 @@ fn enrich(v: &mut Vars, item_id: &str, user_id: Option<&str>) {
     }
     if let Some(f) = it.is_favorite {
         set_default(v, "Favorite", f.to_string());
+    }
+    if let Some(p) = it.path.as_deref() {
+        if let Some((s, e)) = parse_season_episode_from_path(p) {
+            set_default(v, "SeasonNumber", s.to_string());
+            set_default(v, "EpisodeNumber", e.to_string());
+        }
     }
     // Walk up the parent chain (Episode -> Season -> Series, Audio -> Album).
     let mut parent = it.parent_id.clone();
@@ -520,9 +643,9 @@ fn build_vars(cfg: &Config, nt: &str, event_name: &str, payload: &Value) -> Vars
     let item_id = v.get("ItemId").cloned().unwrap_or_default();
     let user_id = v.get("UserId").cloned();
     if !item_id.is_empty() {
-        enrich_from_api(cfg, &mut v, &item_id, user_id.as_deref());
         enrich(&mut v, &item_id, user_id.as_deref());
     }
+    enrich_public_metadata(&mut v, &item_id, nt);
 
     let ts = format_utc(now_secs());
     v.insert("NotificationType".into(), nt.to_string());
@@ -531,7 +654,15 @@ fn build_vars(cfg: &Config, nt: &str, event_name: &str, payload: &Value) -> Vars
     v.insert("Timestamp".into(), ts.clone());
     v.insert("UtcTimestamp".into(), ts);
     v.insert("ServerName".into(), cfg.server_name.clone());
-    v.insert("ServerUrl".into(), cfg.server_url.trim_end_matches('/').to_string());
+    let server_url = cfg.server_url.trim().trim_end_matches('/').to_string();
+    let local_url = if cfg.local_url.trim().is_empty() {
+        server_url.clone()
+    } else {
+        cfg.local_url.trim().trim_end_matches('/').to_string()
+    };
+    v.insert("ServerUrl".into(), server_url);
+    v.insert("LocalUrl".into(), local_url.clone());
+    v.insert("LinkUrl".into(), local_url);
     let un = v.get("Username").cloned().unwrap_or_default();
     v.insert("NotificationUsername".into(), un);
     let cn = v.get("ClientName").cloned().unwrap_or_default();
@@ -777,7 +908,7 @@ fn build_request(d: &Destination, nt: &str, base_vars: &Vars) -> Result<Option<O
     let trimmed_tpl = tpl.trim_start();
     let looks_like_json = trimmed_tpl.starts_with('{') || trimmed_tpl.starts_with('[');
 
-    let mut text = if matches!(d.kind.as_str(), "discord" | "generic") && looks_like_json {
+    let mut text = if matches!(d.kind.as_str(), "discord" | "generic" | "slack") && looks_like_json {
         render_json(tpl, &vars)
     } else if d.kind == "telegram" && d.parse_mode.eq_ignore_ascii_case("HTML") {
         render(tpl, &vars)
@@ -844,12 +975,26 @@ fn build_request(d: &Destination, nt: &str, base_vars: &Vars) -> Result<Option<O
         }
         "slack" => {
             need(&d.url, "a webhook URL")?;
-            let mut body = json!({ "text": text });
-            if !d.bot_username.is_empty() {
-                body["username"] = json!(d.bot_username);
-            }
-            if !d.avatar_url.is_empty() {
-                body["icon_url"] = json!(d.avatar_url);
+            let mut body = if text.trim_start().starts_with('{') {
+                serde_json::from_str::<Value>(&text)
+                    .map_err(|e| format!("invalid Slack JSON template output: {e}"))?
+            } else {
+                let has_color = d.embed_colors.iter().any(|(k, v)| k.eq_ignore_ascii_case(nt) && !v.trim().is_empty())
+                    || !d.embed_color.trim().is_empty();
+                if has_color {
+                    let c = resolve_event_color(d, nt, &vars);
+                    json!({ "attachments": [{ "color": format!("#{c:06X}"), "text": text }] })
+                } else {
+                    json!({ "text": text })
+                }
+            };
+            if let Some(obj) = body.as_object_mut() {
+                if !obj.contains_key("username") && !d.bot_username.is_empty() {
+                    obj.insert("username".into(), json!(d.bot_username));
+                }
+                if !obj.contains_key("icon_url") && !d.avatar_url.is_empty() {
+                    obj.insert("icon_url".into(), json!(d.avatar_url));
+                }
             }
             Ok(Some(json_out(d.url.clone(), vec![], body)))
         }
@@ -1452,7 +1597,7 @@ mod tests {
         let cfg = Config {
             server_name: "Home".into(),
             server_url: "https://media.example.com/".into(),
-            api_key: String::new(),
+            local_url: "http://192.168.1.50:8096/".into(),
             destinations: vec![Destination {
                 enabled: true,
                 kind: "discord".into(),
@@ -1466,6 +1611,8 @@ mod tests {
         assert_eq!(vars.get("Username").map(String::as_str), Some("Vinay"));
         assert_eq!(vars.get("Name").map(String::as_str), Some("Pilot"));
         assert_eq!(vars.get("SeriesName").map(String::as_str), Some("Severance"));
+        assert_eq!(vars.get("ServerUrl").map(String::as_str), Some("https://media.example.com"));
+        assert_eq!(vars.get("LocalUrl").map(String::as_str), Some("http://192.168.1.50:8096"));
         assert_eq!(vars.get("PlaybackPosition").map(String::as_str), Some("00:01:00"));
         assert!(passes_filters(&cfg.destinations[0], &expanded[0].nt, &vars));
 
@@ -1504,28 +1651,34 @@ mod tests {
     }
 
     #[test]
-    fn dto_fields_populate_overview_and_episode_numbers() {
-        let dto = json!({
-            "Name": "Pilot",
-            "Type": "Episode",
-            "Overview": "An awesome show overview.",
-            "SeriesName": "Severance",
-            "SeriesId": "series-1",
-            "ParentIndexNumber": 1,
-            "IndexNumber": 2,
-            "ProductionYear": 2022,
-            "Taglines": ["Work is a mystery"],
-            "ProviderIds": { "Tmdb": "12345" }
-        });
-        let mut v = Vars::new();
-        apply_dto_fields(&mut v, &dto);
-        for base in ["SeasonNumber", "EpisodeNumber"] {
-            pad_num(&mut v, base);
-        }
-        assert_eq!(v.get("Overview").map(String::as_str), Some("An awesome show overview."));
-        assert_eq!(v.get("SeasonNumber00").map(String::as_str), Some("01"));
-        assert_eq!(v.get("EpisodeNumber00").map(String::as_str), Some("02"));
-        assert_eq!(v.get("Tagline").map(String::as_str), Some("Work is a mystery"));
-        assert_eq!(v.get("Provider_tmdb").map(String::as_str), Some("12345"));
+    fn path_parsing_and_html_stripping_work() {
+        assert_eq!(
+            parse_season_episode_from_path("/tv/Severance/Season 01/Severance - S01E05 - Ep.mkv"),
+            Some((1, 5))
+        );
+        assert_eq!(
+            parse_season_episode_from_path("D:\\Shows\\Show.2x12.mp4"),
+            Some((2, 12))
+        );
+        assert_eq!(
+            strip_html_tags("<p>Mark &amp; Helly&#39;s <b>plan</b>.</p>"),
+            "Mark & Helly's plan."
+        );
+    }
+
+    #[test]
+    fn slack_with_per_event_color_formats_attachment() {
+        let mut d = Destination {
+            kind: "slack".into(),
+            url: "https://hooks.slack.com/services/a/b/c".into(),
+            template: "{{Username}} played {{Name}}".into(),
+            ..Default::default()
+        };
+        d.embed_colors.insert("PlaybackStart".into(), "#33cc33".into());
+        let vars = sample_vars(&[("Username", "Alex"), ("Name", "Pilot")]);
+        let out = build_request(&d, "PlaybackStart", &vars).unwrap().unwrap();
+        let body: Value = serde_json::from_slice(&out.body).unwrap();
+        assert_eq!(body["attachments"][0]["color"], "#33CC33");
+        assert_eq!(body["attachments"][0]["text"], "Alex played Pilot");
     }
 }
