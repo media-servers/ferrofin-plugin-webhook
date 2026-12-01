@@ -3,99 +3,109 @@
     "name": "Webhook",
     "description": "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook.",
     "overview": "Send playback, library, user and server notifications to Discord, Slack, Telegram, Gotify, Pushover, Pushbullet, ntfy or any webhook.",
-    "owner": "vip20",
+    "owner": "media-servers",
     "category": "General",
     "guid": "228e29dd-d211-401c-ab76-372c81280e25",
     "versions": [
       {
+        "version": "0.3.0",
+        "targetAbi": "ferrofin:plugin@0.5.0",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.3.0/ferrofin_plugin_webhook.wasm",
+        "checksum": "b2e30ef24350481f3c7c8ff40af09bab",
+        "sha256": "3e39ad14a535738c23ff83118db10f0eb050765066c4dccf0fd956de6382fb57",
+        "timestamp": "2026-12-01T15:47:55Z",
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
+      },
+      {
         "version": "0.2.9",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.9/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.9/ferrofin_plugin_webhook.wasm",
         "checksum": "9b29df6cd33dfe37d9ac390f37ba55a1",
         "sha256": "bc631cf963491f9462a0b35058e5bc4c22f1ea466845eab6a17e3769d44317f9",
         "timestamp": "2026-12-01T14:11:01Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       },
       {
         "version": "0.2.8",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.8/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.8/ferrofin_plugin_webhook.wasm",
         "checksum": "03f0696e1e50f6cc037b8de0cb8632ce",
         "sha256": "37546acba43267da4a3ad37b9542827eead755ca73c15dd24ef8c36579a97993",
         "timestamp": "2026-11-28T20:30:36Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       },
       {
         "version": "0.2.7",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.7/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.7/ferrofin_plugin_webhook.wasm",
         "checksum": "8bd654fe13342475f1bf10f7d23479ac",
         "sha256": "46004c96221fd59bd764bcb1103dfb630d43ea0baa6a36ea4cc9e7fa04fd7d1d",
         "timestamp": "2026-11-28T20:09:33Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       },
       {
         "version": "0.2.6",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.6/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.6/ferrofin_plugin_webhook.wasm",
         "checksum": "ccffa19add435f48361c9a8171643ecc",
         "sha256": "7473c8000eb9ff5b0e6ff6e46bba797465b0de0bac553c23ed9229c900fb7704",
         "timestamp": "2026-11-28T19:59:10Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       },
       {
         "version": "0.2.5",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.5/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.5/ferrofin_plugin_webhook.wasm",
         "checksum": "a5e6c700b9f081f8b87401875899d5d9",
         "sha256": "d60cb53afa9f3e58b562148221b58460679156235535e59520f2e0a534cc4ec9",
         "timestamp": "2026-11-28T19:57:01Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       },
       {
         "version": "0.2.4",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.4/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.4/ferrofin_plugin_webhook.wasm",
         "checksum": "9700fdf83a7234be2a01223be14e320f",
         "sha256": "9e7e7bfa451528740dc9d08defd2a8778fb6423db050db2b42eff2e6a508d176",
         "timestamp": "2026-11-28T19:49:19Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       },
       {
         "version": "0.2.3",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.3/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.3/ferrofin_plugin_webhook.wasm",
         "checksum": "cf5c30c0a2f1e0069cb26a8f98c1a6d7",
         "sha256": "807f46311f9027373cf6af1f25c546698ad498619dcd014b5bbebe48a60f194f",
         "timestamp": "2026-11-28T19:47:38Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       },
       {
         "version": "0.2.2",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.2/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.2/ferrofin_plugin_webhook.wasm",
         "checksum": "54a7d1208b43e502ac941bf42fb3765d",
         "sha256": "798736fb03fd7a0454ded230bd891aec9c2ec22bc26f6a01cc3d19ff663b19ba",
         "timestamp": "2026-11-28T19:30:22Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       },
       {
         "version": "0.2.1",
         "targetAbi": "ferrofin:plugin@0.5.0",
-        "sourceUrl": "https://github.com/vip20/ferrofin-plugin-webhook/releases/download/v0.2.1/ferrofin_plugin_webhook.wasm",
+        "sourceUrl": "https://github.com/media-servers/ferrofin-plugin-webhook/releases/download/v0.2.1/ferrofin_plugin_webhook.wasm",
         "checksum": "df3df52a099657660969e4acf0e8cda6",
         "sha256": "a392f15694ef70499c7252cb167ebad662ff72a056572ff63636ea39656e54e7",
         "timestamp": "2026-11-28T18:51:43Z",
-        "repositoryName": "vip20/ferrofin-plugin-webhook",
-        "repositoryUrl": "https://github.com/vip20/ferrofin-plugin-webhook"
+        "repositoryName": "media-servers/ferrofin-plugin-webhook",
+        "repositoryUrl": "https://github.com/media-servers/ferrofin-plugin-webhook"
       }
     ]
   }
