@@ -1,0 +1,75 @@
+# Daily Security Update — checks Cargo.lock for RustSec advisories, updates
+# vulnerable crates, runs tests/WASM build, bumps the patch version, updates
+# CHANGELOG.md, pushes to main, and triggers the release + manifest publish.
+name: security-update
+
+on:
+  schedule:
+    # Run daily at 03:00 UTC
+    - cron: '0 3 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  check-and-update:
+    runs-on: ubuntu-latest
+    outputs:
+      updated: ${{ steps.sec.outputs.updated }}
+      tag: ${{ steps.sec.outputs.tag }}
+      release_notes: ${{ steps.notes.outputs.body }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Install cargo-audit
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/cargo-audit.tgz"
+          curl -fsSL "https://github.com/rustsec/rustsec/releases/download/cargo-audit/v0.23.0/cargo-audit-x86_64-unknown-linux-musl-v0.23.0.tgz" -o "$archive"
+          echo "4f01c74ed84b2dffd0b1d37012a62cdf2a92c96e25bdf8eec7fcc0d4d3eb7811  $archive" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/cargo-audit" "$RUNNER_TEMP/bin"
+          tar -xzf "$archive" -C "$RUNNER_TEMP/cargo-audit"
+          find "$RUNNER_TEMP/cargo-audit" -name cargo-audit -type f -exec install -m 0755 {} "$RUNNER_TEMP/bin/cargo-audit" \;
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Check vulnerabilities and apply security updates
+        id: sec
+        run: ./scripts/security-update.sh
+
+      - name: Read release notes
+        id: notes
+        if: steps.sec.outputs.updated == 'true'
+        run: |
+          {
+            echo "body<<EOF_NOTES"
+            cat "${{ steps.sec.outputs.release_notes_path }}"
+            echo "EOF_NOTES"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Commit and push security update
+        if: steps.sec.outputs.updated == 'true'
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Cargo.toml Cargo.lock CHANGELOG.md
+          git commit -m "chore(security): update vulnerable dependencies (${{ steps.sec.outputs.tag }})"
+          git push origin main
+
+  release:
+    needs: check-and-update
+    if: needs.check-and-update.outputs.updated == 'true'
+    uses: ./.github/workflows/release.yml
+    permissions:
+      contents: write
+    with:
+      ref: main
+      release_notes: ${{ needs.check-and-update.outputs.release_notes }}

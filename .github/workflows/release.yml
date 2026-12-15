@@ -17,6 +17,22 @@ name: release
 on:
   push:
     branches: [main]
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Git ref to build and release'
+        required: false
+        type: string
+        default: ''
+      release_notes:
+        description: 'Optional release body text'
+        required: false
+        type: string
+        default: ''
+
+concurrency:
+  group: release-${{ github.repository }}
+  cancel-in-progress: false
 
 permissions:
   contents: write
@@ -27,6 +43,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ inputs.ref || github.sha }}
           fetch-depth: 0   # tags decide whether this version is already released
 
       # Read the semver version from Cargo.toml → v<version>.
@@ -60,6 +77,7 @@ jobs:
         with:
           tag_name: ${{ steps.ver.outputs.tag }}
           name: ${{ steps.ver.outputs.tag }}
+          body: ${{ inputs.release_notes }}
           generate_release_notes: true
           files: dist/*.wasm
 
